@@ -79,14 +79,14 @@
   .veil.show{opacity:1;pointer-events:auto}
   /* ルーレット */
   .wheels{display:flex;gap:30px;justify-content:center;flex-wrap:wrap}
-  .wbox{text-align:center;width:340px}
+  .wbox{text-align:center;width:100%;max-width:900px}
   .wbox h3{margin:0 0 8px;font-size:17px;color:var(--muted)}
   .wheelwrap{position:relative;width:300px;height:300px;margin:0 auto}
   .pointer{position:absolute;left:50%;top:-8px;transform:translateX(-50%);width:0;height:0;border-left:16px solid transparent;border-right:16px solid transparent;border-top:30px solid #fff;z-index:2;filter:drop-shadow(0 2px 2px #000)}
   .wheel{width:300px;height:300px;border-radius:50%;border:6px solid #fff;position:relative;box-shadow:0 0 30px rgba(0,0,0,.5)}
   .wheel .lb{position:absolute;left:50%;top:50%;width:0;height:0}
   .wheel .lb span{position:absolute;transform:translate(-50%,-50%);font-weight:bold;font-size:15px;text-align:center;line-height:1.1;color:#111;white-space:nowrap;text-shadow:0 0 3px rgba(255,255,255,.8)}
-  .wres{min-height:64px;margin-top:12px;font-size:22px;font-weight:bold}
+  .wres{min-height:64px;margin-top:12px;font-size:22px;font-weight:bold;word-break:keep-all;overflow-wrap:anywhere}
   .final{text-align:center}
   .final .champ{font-size:60px;font-weight:900;margin:10px 0;animation:pop .8s ease-out}
   @keyframes pop{0%{transform:scale(.2);opacity:0}70%{transform:scale(1.15)}100%{transform:scale(1);opacity:1}}
@@ -165,6 +165,9 @@ const stadiumPrice = (k, p) => CFG.stadiums[k].cost*(CFG.periods-p+1)/CFG.period
 const budgetOf = t => Math.max(0, t.cash) + Math.max(0, CFG.loanLimit - t.loan);   // 今期使えるお金
 const stadiumOutlay = (t, st, p) => p===1 ? CFG.stadiums[st].cost : st===t.stadium ? 0 : stadiumPrice(st, p) - t.book*CFG.saleRate;
 const spendOf = (t, x, p) => (+x.invest||0) + (+x.bid||0) + stadiumOutlay(t, x.stadium||t.stadium||"M", p);  // 今期使う予定のお金
+// 提出できるか：予算内、または「強化費0・契約金0・スタジアムそのまま」（お金を使わない提出はいつでもOK）
+const isZeroPlan = (t, x, p) => p>1 && !(+x.invest) && !(+x.bid) && (x.stadium||t.stadium)===t.stadium;
+const canSubmit = (t, x, p) => spendOf(t, x, p) <= budgetOf(t)+0.5 || isZeroPlan(t, x, p);
 const prizeOf = (rank, n) => n<=1 ? CFG.prizeTop : Math.round(CFG.prizeTop*(n-rank)/(n-1)/10)*10;
 const $ = id => document.getElementById(id);
 const rid = () => Math.random().toString(36).slice(2,10);
@@ -333,7 +336,7 @@ function hostOnMsg(c, m){
   } else if (m.type==="submit"){
     const id = G.tokens[m.token]; if (!id || G.phase!=="input" || m.period!==G.period) return;
     const x = cleanInput(m.input), t = G.teams.find(t=>t.id===id);
-    if (spendOf(t, x, G.period) > budgetOf(t)+0.5){ c.send({type:"error", msg:`使えるお金（${yen(budgetOf(t))}）を超えています。強化費・契約金・スタジアムを見直してください。`}); return; }
+    if (!canSubmit(t, x, G.period)){ c.send({type:"error", msg:`使えるお金（${yen(budgetOf(t))}）を超えています。強化費・契約金・スタジアムを見直してください。`}); return; }
     G.inputs[id] = x; hostSave(); broadcast(); render(true);
     c.send({type:"ack", period:G.period});
   }
@@ -411,7 +414,7 @@ function teamOnMsg(m){
   else if (m.type==="ack"){ const b=$("submitted"); if (b) b.innerHTML = `<span class="ok">✅ 第${m.period}期の内容を提出しました（試合開始までは何度でも修正できます）</span>`; }
 }
 function submitMine(){
-  const t = myTeam(); if (t && spendOf(t, myInput, G.period) > budgetOf(t)+0.5) return status("使えるお金を超えています。強化費・契約金・スタジアムを見直してください。");
+  const t = myTeam(); if (t && !canSubmit(t, myInput, G.period)) return status("使えるお金を超えています。強化費・契約金・スタジアムを見直してください。");
   if (!conn || !conn.open) return status("GMにつながっていません。少し待ってからもう一度押してください。");
   conn.send({type:"submit", token:ME.token, period:G.period, input:myInput});
 }
@@ -542,22 +545,37 @@ function myTeam(){ return G.teams.find(t=>t.id===ME.teamId); }
 function renderTeamInput(app){
   const t = myTeam(); if (!t){ app.innerHTML = `<div class="center panel">チーム情報を待っています…<div id="tstatus"></div></div>`; return; }
   const p = G.period;
+  if (myInput._p !== p){ myInput._p = p; if (!G.submitted?.[t.id]){ myInput.bid = 0; if (p>1 && t.stadium) myInput.stadium = t.stadium; } }
   app.innerHTML = `<div class="banner">⭐ 第${p}期のスター選手：<b>${CFG.stars[p-1]}</b>　一番高い契約金を出したチームが獲得！ 獲得したら順位が何ランク動くか🎡ルーレット！</div>
     <div class="card mycard" id="mycard" style="--c:${t.color}">
       <h3>${esc(t.name)}</h3>
       <div class="sub">現金 ${yen(t.cash)}${t.loan?` ／ 借金 ${yen(t.loan)}`:""} ／ 累計利益 <b class="${t.cum<0?'neg':''}">${yen(t.cum)}</b>${t.stadium?` ／ スタジアム ${t.stadium}`:""}</div>
       <div id="myfields">${inputCardHTML(t, myInput, p, "setMine")}</div>
-      <button class="big sub" style="width:100%" id="submitbtn" onclick="submitMine()" ${spendOf(t,myInput,p)>budgetOf(t)+0.5?'disabled':''}>📨 この内容で提出</button>
+      <button class="big sub" style="width:100%" id="submitbtn" onclick="submitMine()" ${canSubmit(t,myInput,p)?'':'disabled'}>📨 この内容で提出</button>
+      <div id="whyblock" style="text-align:center;margin-top:10px">${blockHTML(t, myInput, p)}</div>
       <div id="submitted" style="text-align:center;margin-top:10px">${G.submitted?.[t.id]?'<span class="ok">✅ 提出済み（試合開始までは何度でも修正できます）</span>':''}</div>
       <div id="tstatus"></div>
     </div>
     <div class="panel" style="margin-top:16px"><h2>みんなの提出状況</h2><div id="chips">${teamChips(true)}</div></div>`;
 }
+// 提出できないときの理由と、ワンタッチで「お金を使わない設定」にするボタン
+function blockHTML(t, x, p){
+  if (canSubmit(t, x, p)) return "";
+  return `<div class="neg" style="font-weight:bold">⚠️ 使う予定 ${yen(spendOf(t,x,p))} が、使えるお金 ${yen(budgetOf(t))} を超えているため提出できません</div>
+    ${p>1 ? `<button type="button" class="ghost" style="margin-top:8px;font-size:15px;color:var(--text)" onclick="zeroPlan()">💡 強化費0・契約金0・スタジアムそのままにする</button>` : `<div class="hint">強化費・契約金を下げるか、小さいスタジアムを選んでください</div>`}`;
+}
+function zeroPlan(){
+  const t = myTeam(); if (!t) return;
+  Object.assign(myInput, {invest:0, bid:0, stadium:t.stadium});
+  $("myfields").innerHTML = inputCardHTML(t, myInput, G.period, "setMine");
+  setMine("invest", 0);
+}
 function updateTeamStatus(){ const c=$("chips"); if (c) c.innerHTML = teamChips(true); }
 function setMine(k,v){
   myInput[k] = k==="stadium" ? v : Math.max(0,+v||0);
   const t = myTeam(); refreshCard($("myfields"), t, myInput, G.period);
-  const sb = $("submitbtn"); if (sb) sb.disabled = spendOf(t, myInput, G.period) > budgetOf(t)+0.5;
+  const sb = $("submitbtn"); if (sb) sb.disabled = !canSubmit(t, myInput, G.period);
+  const wb = $("whyblock"); if (wb) wb.innerHTML = blockHTML(t, myInput, G.period);
   const s=$("submitted"); if (s && G.submitted?.[t.id]) s.innerHTML = `<span class="neg">✏️ 変更あり。もう一度「提出」を押してください</span>`;
 }
 function renderHostInput(app){

@@ -430,6 +430,7 @@ function render(light){
   if (!ROLE) return renderStart(app);
   if (ROLE==="team" && !G) { app.innerHTML = `<div class="center panel"><h2>接続中…</h2><p>参加コード <b>${esc(ME.code)}</b> のゲームにつないでいます。</p><div id="tstatus"></div><button class="ghost" onclick="leaveTeam()">やめる</button></div>`; return; }
   if (G.phase==="lobby") return ROLE==="host" ? renderHostLobby(app) : renderTeamLobby(app);
+  if (G.phase==="input" && ROLE==="host" && light && $("hoststatus")){ $("hoststatus").innerHTML = hostStatusHTML(); return; }  // 他チームの提出では入力欄を作り直さない
   if (G.phase==="input") return ROLE==="host" ? renderHostInput(app) : (keepInputs && $("mycard") ? updateTeamStatus() : renderTeamInput(app));
   if (G.phase==="result") return renderResult(app, light);
   if (G.phase==="final") return renderFinal(app);
@@ -497,29 +498,46 @@ function renderTeamLobby(app){
     <div style="margin-top:14px">${teamChips(false)}</div><div id="tstatus"></div>
     <button class="ghost" style="margin-top:16px" onclick="leaveTeam()">参加をやめる</button></div>`;
 }
-function inputCardHTML(t, x, p, prefix){
+function moneyHTML(t, x, p){
   const st = x.stadium || t.stadium;
-  const pv = preview(t.strength, x.invest);
   const B = budgetOf(t), S = spendOf(t, {...x, stadium:st}, p), over = S > B+0.5;
   return `<div class="field money ${over?'over':''}"><label>💰 今期使えるお金 <span class="val">${yen(B)}</span></label>
       <div class="hint">現金 ${yen(Math.max(0,t.cash))} ＋ 借入枠 ${yen(Math.max(0,CFG.loanLimit-t.loan))}（借りた分は来期から利息10%）</div>
       <div style="margin-top:6px;font-size:15px">使う予定 <b>${yen(S)}</b>（強化費 ${yen(x.invest)}＋契約金 ${yen(x.bid)}＋スタジアム ${yen(stadiumOutlay(t,st,p))}）
       ／ 残り <b class="${over?'neg':'pos'}">${yen(B-S)}</b></div>
-      ${over?'<div class="neg" style="font-weight:bold;margin-top:4px">⚠️ 使えるお金を超えています。このままでは提出できません。</div>':''}</div>
-    <div class="field"><label>💪 強化費 <span class="val">${x.invest}</span></label>
-      <input type="range" min="0" max="400" step="50" value="${x.invest}" oninput="liveVal(this,'')" onchange="${prefix}('invest',this.value)">
-      <div class="hint">強さ予想 ${Math.round(t.strength)} → <b>${Math.round(pv)}</b>（年俸 ${sal(pv)>t.salary?`<span class="neg">${t.salary}→${sal(pv)}</span>`:t.salary}）</div></div>
-    <div class="field"><label>🎟 チケット代 <span class="val">${(+x.price).toLocaleString()}円</span></label>
-      <input type="range" min="2000" max="8000" step="500" value="${x.price}" oninput="liveVal(this,'円')" onchange="${prefix}('price',this.value)">
+      <div class="neg" style="font-weight:bold;margin-top:4px;min-height:1.4em">${over?'⚠️ 使えるお金を超えています。このままでは提出できません。':''}</div></div>`;
+}
+function pvHTML(t, x){
+  const pv = preview(t.strength, x.invest);
+  return `強さ予想 ${Math.round(t.strength)} → <b>${Math.round(pv)}</b>（年俸 ${sal(pv)>t.salary?`<span class="neg">${t.salary}→${sal(pv)}</span>`:t.salary}）`;
+}
+// 入力カード：スライダーなどの部品は一度だけ作り、値が変わっても作り直さない（ほかのスライダーが動かないように）
+function inputCardHTML(t, x, p, setter){
+  const st = x.stadium || t.stadium;
+  return `<div class="moneybox">${moneyHTML(t, x, p)}</div>
+    <div class="field"><label>💪 強化費 <span class="val" data-v="invest">${x.invest}</span></label>
+      <input type="range" min="0" max="400" step="50" value="${x.invest}" oninput="${setter}('invest',this.value)">
+      <div class="hint" data-v="pv">${pvHTML(t, x)}</div></div>
+    <div class="field"><label>🎟 チケット代 <span class="val" data-v="price">${(+x.price).toLocaleString()}円</span></label>
+      <input type="range" min="2000" max="8000" step="500" value="${x.price}" oninput="${setter}('price',this.value)">
       <div class="hint">安いほどお客さんが増える</div></div>
     <div class="field"><label>🏟 スタジアム <span class="hint">${p>1?`今：${t.stadium}（変えると今のは半値で売却）`:'（毎期変更できる）'}</span></label>
       <div class="seg">${Object.entries(CFG.stadiums).map(([k,v])=>
-        `<button class="${st===k?'on':''}" onclick="${prefix}('stadium','${k}')">${k}<span>${v.cap}千席／${p>1&&k===t.stadium?'継続':yen(stadiumPrice(k,p))}</span></button>`).join("")}</div></div>
+        `<button type="button" data-st="${k}" class="${st===k?'on':''}" onclick="${setter}('stadium','${k}')">${k}<span>${v.cap}千席／${p>1&&k===t.stadium?'継続':yen(stadiumPrice(k,p))}</span></button>`).join("")}</div></div>
     <div class="field"><label>⭐ スター「${CFG.stars[p-1]}」契約金 <span class="hint">0＝見送り／最低${CFG.minBid}</span></label>
-      <input class="bid" type="number" min="0" step="10" value="${x.bid}" onchange="${prefix}('bid',this.value)">
+      <input class="bid" type="number" min="0" step="10" value="${x.bid}" oninput="${setter}('bid',this.value)">
       <div class="hint">一番高い金額を出したチームが獲得（同額は抽選）。払うのは獲得した時だけ。獲得すると順位ルーレット🎡！</div></div>`;
 }
-function liveVal(el,unit){ el.closest(".field").querySelector(".val").textContent = (+el.value).toLocaleString()+unit; }
+// 値が変わったときは、表示の数字・予算・ボタンの色だけを書き換える
+function refreshCard(root, t, x, p){
+  if (!root) return;
+  root.querySelector(".moneybox").innerHTML = moneyHTML(t, x, p);
+  root.querySelector('[data-v="invest"]').textContent = x.invest;
+  root.querySelector('[data-v="price"]').textContent = (+x.price).toLocaleString()+"円";
+  root.querySelector('[data-v="pv"]').innerHTML = pvHTML(t, x);
+  const st = x.stadium || t.stadium;
+  root.querySelectorAll(".seg button").forEach(b=>b.classList.toggle("on", b.dataset.st===st));
+}
 function myTeam(){ return G.teams.find(t=>t.id===ME.teamId); }
 function renderTeamInput(app){
   const t = myTeam(); if (!t){ app.innerHTML = `<div class="center panel">チーム情報を待っています…<div id="tstatus"></div></div>`; return; }
@@ -538,7 +556,7 @@ function renderTeamInput(app){
 function updateTeamStatus(){ const c=$("chips"); if (c) c.innerHTML = teamChips(true); }
 function setMine(k,v){
   myInput[k] = k==="stadium" ? v : Math.max(0,+v||0);
-  const t = myTeam(); $("myfields").innerHTML = inputCardHTML(t, myInput, G.period, "setMine");
+  const t = myTeam(); refreshCard($("myfields"), t, myInput, G.period);
   const sb = $("submitbtn"); if (sb) sb.disabled = spendOf(t, myInput, G.period) > budgetOf(t)+0.5;
   const s=$("submitted"); if (s && G.submitted?.[t.id]) s.innerHTML = `<span class="neg">✏️ 変更あり。もう一度「提出」を押してください</span>`;
 }
@@ -547,19 +565,25 @@ function renderHostInput(app){
   const pubSub = Object.fromEntries(G.teams.map(t=>[t.id,!!G.inputs[t.id]])); G.submitted = pubSub;
   const locals = G.teams.filter(t=>t.local);
   app.innerHTML = `<div class="banner">⭐ 第${p}期のスター選手：<b>${CFG.stars[p-1]}</b>　各チームは自分のPCで4つの意思決定を入力して「提出」してください。</div>
-    <div class="panel"><h2>提出状況 ${done} / ${G.teams.length}　<span class="hint">参加コード ${G.code}</span></h2>${teamChips(true)}</div>
+    <div class="panel" id="hoststatus">${hostStatusHTML()}</div>
     ${locals.length?`<div class="panel"><h2>🖥 代理入力チーム</h2><div class="grid">${locals.map(t=>{
       const x = {...CFG.defaults, ...(G.lastInputs[t.id]||{}), bid:0, ...(G.inputs[t.id]||{})};
-      return `<div class="card" style="--c:${t.color}"><h3>${esc(t.name)}</h3><div class="sub">現金 ${yen(t.cash)} ／ 累計利益 ${yen(t.cum)}</div>
+      return `<div class="card" id="card-${t.id}" style="--c:${t.color}"><h3>${esc(t.name)}</h3><div class="sub">現金 ${yen(t.cash)} ／ 累計利益 ${yen(t.cum)}</div>
         ${inputCardHTML(t, x, p, `setLocal.bind(null,'${t.id}')`)}</div>`;}).join("")}</div></div>`:""}
     <button class="big" onclick="hostPlay()">⚽ 第${p}期 試合開始！</button>`;
 }
+function hostStatusHTML(){
+  const done = G.teams.filter(t=>G.inputs[t.id]).length;
+  G.submitted = Object.fromEntries(G.teams.map(t=>[t.id,!!G.inputs[t.id]]));
+  return `<h2>提出状況 ${done} / ${G.teams.length}　<span class="hint">参加コード ${G.code}</span></h2>${teamChips(true)}`;
+}
 function setLocal(id,k,v){
   const x = {...CFG.defaults, ...(G.lastInputs[id]||{}), bid:0, ...(G.inputs[id]||{})};
-  x[k] = k==="stadium" ? v : +v;
-  const t = G.teams.find(t=>t.id===id), cx = cleanInput(x);
-  if (spendOf(t, cx, G.period) > budgetOf(t)+0.5){ alert(`使えるお金（${yen(budgetOf(t))}）を超えるので変更できません`); render(); return; }
-  G.inputs[id] = cx; hostSave(); broadcast(); render();
+  x[k] = k==="stadium" ? v : Math.max(0,+v||0);
+  const t = G.teams.find(t=>t.id===id);
+  refreshCard($("card-"+id), t, x, G.period);
+  G.inputs[id] = cleanInput(x); hostSave(); broadcast();   // 予算オーバーのままなら試合開始時に自動で削る
+  const hs = $("hoststatus"); if (hs) hs.innerHTML = hostStatusHTML();
 }
 
 /* ---------- ルーレット ---------- */

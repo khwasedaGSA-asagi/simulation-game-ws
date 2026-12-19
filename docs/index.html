@@ -100,6 +100,8 @@
   .reveal{margin-top:18px;background:#3a0f14;border:1px solid #803040;border-radius:14px;padding:14px;font-size:18px}
   .msg{padding:10px 14px;border-radius:10px;background:#3a0f14;border:1px solid #803040;margin-top:12px}
   .ok{color:var(--good)}
+  .field.money{border:2px solid var(--line)}
+  .field.money.over{border-color:var(--bad);background:#3a1a24}
   .joinbox{text-align:center}
   .joinbox .code{line-height:1;margin:4px 0 10px;padding-left:.2em}
   .linkrow{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
@@ -126,8 +128,8 @@
       <li><b>強化費</b>をかけるほど強くなり、<b>上位</b>になれば賞金が増え、お客さんも集まる。ただし強くなると<b>選手の年俸（固定費）</b>が上がり、一度上がると下がらない。</li>
       <li><b>お客さん</b>は「チームの強さ」と「チケットの安さ」で全チームが奪い合う。ただし<b>スタジアムの席数</b>より多くは入れない。</li>
       <li><b>スタジアム</b>は毎期選べる。代金は残りの期間に分けて費用になる（<b>減価償却</b>）。ガラガラ（稼働率50%未満）だと価値が下がり<b>減損</b>で大損。途中で変えると古いスタジアムは<b>半値で売却</b>し、差額は<b>売却損</b>。</li>
-      <li><b>スター選手</b>は毎期1人。契約金を提示すると<b>ルーレット</b>で獲得チームが決まる（高い金額ほど当たりやすい・交渉決裂もあり）。獲得したら、もう一度ルーレットで<b>順位が何ランク上がるか下がるか</b>が決まる！ 契約金を払うのは獲得したチームだけ。</li>
-      <li>お金が足りなくなると自動で借金（利息10%）。</li>
+      <li><b>スター選手</b>は毎期1人。<b>一番高い契約金</b>を出したチームが獲得（同額なら抽選）し、その金額を払う。獲得したら<b>ルーレット</b>で順位が何ランク上がるか下がるかが決まる！</li>
+      <li><b>使えるお金</b>＝手元の現金＋借入枠（最大500、利息10%）。強化費・スター契約金・スタジアム購入の合計はこの範囲まで。試合の収入で払いきれない分は自動で借金になる。</li>
     </ol>
     <button class="big" style="font-size:18px;padding:10px 30px" onclick="document.getElementById('rules').classList.remove('on')">わかった！</button>
   </div>
@@ -145,7 +147,7 @@ const CFG = {
   prizeTop: 300,         // 1位の賞金。最下位0まで直線的に減る
   salary: [[0,200],[110,260],[130,340],[150,430],[170,520]],
   minBid: 50,
-  failWeight: 100,       // ルーレットの「交渉決裂」枠の大きさ（契約金何百万円分か）
+  loanLimit: 500,        // 借入枠：各期に使えるお金＝期首の現金＋(借入枠−借金残高)
   rankRoulette: [ {d:3,p:.10},{d:2,p:.20},{d:1,p:.25},{d:0,p:.15},{d:-1,p:.20},{d:-2,p:.10} ],
   interest: 0.10, impairTh: 0.5, impairRate: 0.5, luck: 5,
   saleRate: 0.5,         // スタジアムを変えたとき、古いスタジアムを簿価のこの割合で売却
@@ -160,6 +162,9 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">"
 const sal = s => CFG.salary.reduce((a,[th,v]) => s>=th ? v : a, CFG.salary[0][1]);
 const preview = (prev, inv) => prev*CFG.keep + CFG.coef*Math.sqrt(inv);
 const stadiumPrice = (k, p) => CFG.stadiums[k].cost*(CFG.periods-p+1)/CFG.periods; // 残り期間分の価格
+const budgetOf = t => Math.max(0, t.cash) + Math.max(0, CFG.loanLimit - t.loan);   // 今期使えるお金
+const stadiumOutlay = (t, st, p) => p===1 ? CFG.stadiums[st].cost : st===t.stadium ? 0 : stadiumPrice(st, p) - t.book*CFG.saleRate;
+const spendOf = (t, x, p) => (+x.invest||0) + (+x.bid||0) + stadiumOutlay(t, x.stadium||t.stadium||"M", p);  // 今期使う予定のお金
 const prizeOf = (rank, n) => n<=1 ? CFG.prizeTop : Math.round(CFG.prizeTop*(n-rank)/(n-1)/10)*10;
 const $ = id => document.getElementById(id);
 const rid = () => Math.random().toString(36).slice(2,10);
@@ -181,7 +186,7 @@ function autoSlot(){
 function newTeam(id, local){
   const {name, color} = autoSlot();
   return { id, name, color, local: !!local, online: !!local,
-    stadium:null, strength:CFG.s0, salary:sal(CFG.s0), cash:CFG.cash0, loan:0, book:0, cum:0, lastStreak:0 };
+    stadium:null, strength:CFG.s0, salary:sal(CFG.s0), cash:CFG.cash0, loan:0, book:0, cum:0 };
 }
 function pickWeighted(items, wkey){
   const tot = items.reduce((a,x)=>a+x[wkey],0);
@@ -192,17 +197,24 @@ function pickWeighted(items, wkey){
 function playPeriod(G){
   const p = G.period, T = G.teams, N = T.length;
   const inp = T.map(t => ({...CFG.defaults, ...(G.lastInputs[t.id]||{}), bid:0, ...(G.inputs[t.id]||{})}));
-  // ⭐ スター：ルーレット①（契約金に比例）
+  // 💰 使えるお金を超える入力は、契約金→強化費→スタジアムの順に削って予算内に収める（念のための安全装置）
+  inp.forEach((x,i)=>{
+    const t = T[i], B = budgetOf(t);
+    if (p>1 && !x.stadium) x.stadium = t.stadium;
+    if (spendOf(t,x,p) > B+0.5) x.bid = 0;
+    while (spendOf(t,x,p) > B+0.5 && x.invest > 0) x.invest = Math.max(0, x.invest-50);
+    if (spendOf(t,x,p) > B+0.5) x.stadium = p===1 ? "S" : t.stadium;
+  });
+  // ⭐ スター：一番高い契約金のチームが獲得（同額は抽選）→ 順位ルーレット
   const bidders = inp.map((x,i)=>({i, bid:+x.bid||0})).filter(b=>b.bid>=CFG.minBid);
-  let wheel1=null, wheel2=null, winner=-1, shift=0, pay=0;
+  let wheel2=null, winner=-1, shift=0, pay=0, tie=false;
   if (bidders.length){
-    const slices = bidders.map(b=>({label:T[b.i].name, sub:`${yen(b.bid)}`, w:b.bid, color:T[b.i].color, team:b.i}));
-    slices.push({label:"交渉決裂", sub:"", w:CFG.failWeight, color:"#6c7a91", team:-1});
-    const k = pickWeighted(slices, "w");
-    wheel1 = { slices: slices.map(({label,sub,w,color})=>({label,sub,w,color})), target:k, frac:0.15+Math.random()*0.7 };
-    winner = slices[k].team;
-    if (winner>=0){
-      pay = bidders.find(b=>b.i===winner).bid;
+    const top = Math.max(...bidders.map(b=>b.bid));
+    const tops = bidders.filter(b=>b.bid===top);
+    tie = tops.length>1;
+    winner = tops[Math.floor(Math.random()*tops.length)].i;
+    {
+      pay = top;
       const rs = CFG.rankRoulette.map(r=>({label:(r.d>0?`↑${r.d}`:r.d<0?`↓${-r.d}`:"±0"), sub:"ランク", w:r.p,
         color: r.d>0 ? ["#3ddc84","#2fb36a","#1f8a50"][r.d-1] || "#3ddc84" : r.d<0 ? ["#ff8787","#e03131"][-r.d-1] || "#e03131" : "#adb5bd", d:r.d}));
       const k2 = pickWeighted(rs, "w");
@@ -251,7 +263,6 @@ function playPeriod(G){
     let cash = t.cash - r.purchase + r.saleCash + r.ticket + r.prize - r.invest - r.salary - r.starPay - r.interest, loan = t.loan, borrowed=0;
     if (cash<0){ borrowed=-cash; loan+=borrowed; cash=0; } else if (loan>0){ const rp=Math.min(cash,loan); loan-=rp; cash-=rp; }
     t.strength=r.strength; t.salary=r.salary; t.book=after-r.impair; t.cash=cash; t.loan=loan; t.cum+=r.profit;
-    t.lastStreak = r.rank===N ? t.lastStreak+1 : 0;
     r.cum=t.cum; r.cash=cash; r.loan=loan;
     const nm = `<b style="color:${t.color}">${esc(t.name)}</b>`;
     if (r.changedFrom) notes.push(`<span class="tag">売却損</span>${nm}：スタジアムを ${r.changedFrom}→${t.stadium} に変更。古いスタジアム（簿価 ${yen(r.saleCash+r.saleLoss)}）を半値の ${yen(r.saleCash)} で売却し、差額 <b class="neg">▲${yen(r.saleLoss)}</b> が売却損。新しいスタジアム（${yen(r.newPrice)}）は残り${CFG.periods-p+1}期で減価償却。`);
@@ -261,7 +272,7 @@ function playPeriod(G){
     if (borrowed>0) notes.push(`<span class="tag">借入</span>${nm}：お金が足りず ${yen(borrowed)} を借入（来期から利息10%）。利益が出ていても現金が足りないことがある！`);
   });
   if (p===1) notes.unshift(`<span class="tag">減価償却</span>スタジアムの購入代金は払った期に全額費用にせず、<b>3期に分けて</b>費用にします（S:${yen(CFG.stadiums.S.cost/3)}／M:${yen(CFG.stadiums.M.cost/3)}／L:${yen(CFG.stadiums.L.cost/3)} 百万円ずつ）。だから1期目は「現金は大きく減るのに利益はそれほど減らない」。2期目以降に別のスタジアムへ変えることもできます（古いスタジアムは半値で売却）。`);
-  G.history.push({ period:p, star:CFG.stars[p-1], res, wheel1, wheel2, winner, winnerId: winner>=0?T[winner].id:null, shift, pay, notes });
+  G.history.push({ period:p, star:CFG.stars[p-1], res, wheel2, winner, winnerId: winner>=0?T[winner].id:null, shift, pay, tie, notes });
   T.forEach((t,i)=>{ G.lastInputs[t.id] = inp[i]; });
   G.inputs = {}; G.phase = "result";
 }
@@ -321,7 +332,9 @@ function hostOnMsg(c, m){
     hostSave(); broadcast(); render(true);
   } else if (m.type==="submit"){
     const id = G.tokens[m.token]; if (!id || G.phase!=="input" || m.period!==G.period) return;
-    G.inputs[id] = cleanInput(m.input); hostSave(); broadcast(); render(true);
+    const x = cleanInput(m.input), t = G.teams.find(t=>t.id===id);
+    if (spendOf(t, x, G.period) > budgetOf(t)+0.5){ c.send({type:"error", msg:`使えるお金（${yen(budgetOf(t))}）を超えています。強化費・契約金・スタジアムを見直してください。`}); return; }
+    G.inputs[id] = x; hostSave(); broadcast(); render(true);
     c.send({type:"ack", period:G.period});
   }
 }
@@ -398,6 +411,7 @@ function teamOnMsg(m){
   else if (m.type==="ack"){ const b=$("submitted"); if (b) b.innerHTML = `<span class="ok">✅ 第${m.period}期の内容を提出しました（試合開始までは何度でも修正できます）</span>`; }
 }
 function submitMine(){
+  const t = myTeam(); if (t && spendOf(t, myInput, G.period) > budgetOf(t)+0.5) return status("使えるお金を超えています。強化費・契約金・スタジアムを見直してください。");
   if (!conn || !conn.open) return status("GMにつながっていません。少し待ってからもう一度押してください。");
   conn.send({type:"submit", token:ME.token, period:G.period, input:myInput});
 }
@@ -486,7 +500,13 @@ function renderTeamLobby(app){
 function inputCardHTML(t, x, p, prefix){
   const st = x.stadium || t.stadium;
   const pv = preview(t.strength, x.invest);
-  return `<div class="field"><label>💪 強化費 <span class="val">${x.invest}</span></label>
+  const B = budgetOf(t), S = spendOf(t, {...x, stadium:st}, p), over = S > B+0.5;
+  return `<div class="field money ${over?'over':''}"><label>💰 今期使えるお金 <span class="val">${yen(B)}</span></label>
+      <div class="hint">現金 ${yen(Math.max(0,t.cash))} ＋ 借入枠 ${yen(Math.max(0,CFG.loanLimit-t.loan))}（借りた分は来期から利息10%）</div>
+      <div style="margin-top:6px;font-size:15px">使う予定 <b>${yen(S)}</b>（強化費 ${yen(x.invest)}＋契約金 ${yen(x.bid)}＋スタジアム ${yen(stadiumOutlay(t,st,p))}）
+      ／ 残り <b class="${over?'neg':'pos'}">${yen(B-S)}</b></div>
+      ${over?'<div class="neg" style="font-weight:bold;margin-top:4px">⚠️ 使えるお金を超えています。このままでは提出できません。</div>':''}</div>
+    <div class="field"><label>💪 強化費 <span class="val">${x.invest}</span></label>
       <input type="range" min="0" max="400" step="50" value="${x.invest}" oninput="liveVal(this,'')" onchange="${prefix}('invest',this.value)">
       <div class="hint">強さ予想 ${Math.round(t.strength)} → <b>${Math.round(pv)}</b>（年俸 ${sal(pv)>t.salary?`<span class="neg">${t.salary}→${sal(pv)}</span>`:t.salary}）</div></div>
     <div class="field"><label>🎟 チケット代 <span class="val">${(+x.price).toLocaleString()}円</span></label>
@@ -497,19 +517,19 @@ function inputCardHTML(t, x, p, prefix){
         `<button class="${st===k?'on':''}" onclick="${prefix}('stadium','${k}')">${k}<span>${v.cap}千席／${p>1&&k===t.stadium?'継続':yen(stadiumPrice(k,p))}</span></button>`).join("")}</div></div>
     <div class="field"><label>⭐ スター「${CFG.stars[p-1]}」契約金 <span class="hint">0＝見送り／最低${CFG.minBid}</span></label>
       <input class="bid" type="number" min="0" step="10" value="${x.bid}" onchange="${prefix}('bid',this.value)">
-      <div class="hint">高いほどルーレットで当たりやすい。払うのは獲得できた時だけ。</div></div>`;
+      <div class="hint">一番高い金額を出したチームが獲得（同額は抽選）。払うのは獲得した時だけ。獲得すると順位ルーレット🎡！</div></div>`;
 }
 function liveVal(el,unit){ el.closest(".field").querySelector(".val").textContent = (+el.value).toLocaleString()+unit; }
 function myTeam(){ return G.teams.find(t=>t.id===ME.teamId); }
 function renderTeamInput(app){
   const t = myTeam(); if (!t){ app.innerHTML = `<div class="center panel">チーム情報を待っています…<div id="tstatus"></div></div>`; return; }
   const p = G.period;
-  app.innerHTML = `<div class="banner">⭐ 第${p}期のスター選手：<b>${CFG.stars[p-1]}</b>　契約金を提示すると🎡ルーレットで獲得チームが決定！ 獲得したら順位が何ランク動くかも🎡ルーレット！</div>
+  app.innerHTML = `<div class="banner">⭐ 第${p}期のスター選手：<b>${CFG.stars[p-1]}</b>　一番高い契約金を出したチームが獲得！ 獲得したら順位が何ランク動くか🎡ルーレット！</div>
     <div class="card mycard" id="mycard" style="--c:${t.color}">
       <h3>${esc(t.name)}</h3>
       <div class="sub">現金 ${yen(t.cash)}${t.loan?` ／ 借金 ${yen(t.loan)}`:""} ／ 累計利益 <b class="${t.cum<0?'neg':''}">${yen(t.cum)}</b>${t.stadium?` ／ スタジアム ${t.stadium}`:""}</div>
       <div id="myfields">${inputCardHTML(t, myInput, p, "setMine")}</div>
-      <button class="big sub" style="width:100%" onclick="submitMine()">📨 この内容で提出</button>
+      <button class="big sub" style="width:100%" id="submitbtn" onclick="submitMine()" ${spendOf(t,myInput,p)>budgetOf(t)+0.5?'disabled':''}>📨 この内容で提出</button>
       <div id="submitted" style="text-align:center;margin-top:10px">${G.submitted?.[t.id]?'<span class="ok">✅ 提出済み（試合開始までは何度でも修正できます）</span>':''}</div>
       <div id="tstatus"></div>
     </div>
@@ -519,6 +539,7 @@ function updateTeamStatus(){ const c=$("chips"); if (c) c.innerHTML = teamChips(
 function setMine(k,v){
   myInput[k] = k==="stadium" ? v : Math.max(0,+v||0);
   const t = myTeam(); $("myfields").innerHTML = inputCardHTML(t, myInput, G.period, "setMine");
+  const sb = $("submitbtn"); if (sb) sb.disabled = spendOf(t, myInput, G.period) > budgetOf(t)+0.5;
   const s=$("submitted"); if (s && G.submitted?.[t.id]) s.innerHTML = `<span class="neg">✏️ 変更あり。もう一度「提出」を押してください</span>`;
 }
 function renderHostInput(app){
@@ -536,7 +557,9 @@ function renderHostInput(app){
 function setLocal(id,k,v){
   const x = {...CFG.defaults, ...(G.lastInputs[id]||{}), bid:0, ...(G.inputs[id]||{})};
   x[k] = k==="stadium" ? v : +v;
-  G.inputs[id] = cleanInput(x); hostSave(); broadcast(); render();
+  const t = G.teams.find(t=>t.id===id), cx = cleanInput(x);
+  if (spendOf(t, cx, G.period) > budgetOf(t)+0.5){ alert(`使えるお金（${yen(budgetOf(t))}）を超えるので変更できません`); render(); return; }
+  G.inputs[id] = cx; hostSave(); broadcast(); render();
 }
 
 /* ---------- ルーレット ---------- */
@@ -578,21 +601,20 @@ function renderResult(app, light){
   const maxCap = Math.max(...h.res.map(r=>r.cap));
   const medal = k => ["🥇","🥈","🥉"][k] || (k+1);
   const animKey = `${G.code}-${h.period}`;
-  const play = !animated[animKey] && !light && !!h.wheel1;
+  const play = !animated[animKey] && !light && !!h.wheel2;
   const rows = [["チケット収入",r=>r.ticket],["順位賞金",r=>r.prize],["強化費",r=>-r.invest],["選手年俸（固定費）",r=>-r.salary],
     ["スタジアム減価償却",r=>-r.dep],["減損損失",r=>-r.impair],["スタジアム売却損",r=>-r.saleLoss],["スター契約金",r=>-r.starPay],["支払利息",r=>-r.interest]];
   const cell = (v,me) => `<td class="${v<-0.5?'neg':''} ${me?'me':''}">${Math.abs(v)<0.5?'-':yen(v)}</td>`;
-  const res1 = h.wheel1 ? (h.winnerId ? `🎉 ${tname(h.winnerId)} が獲得！（契約金 ${yen(h.pay)}）` : `😢 交渉決裂…今期は誰も獲得できず`) : "";
+  const res1 = h.winnerId ? `🎉 ${tname(h.winnerId)} が契約金 <b>${yen(h.pay)}</b> で獲得！${h.tie?'<div style="font-size:15px;color:var(--muted)">（最高額が同額だったので抽選で決定）</div>':''}` : "";
   const wr = h.res.find(r=>r.star); const actual = wr ? wr.baseRank-wr.rank : 0;
   const clampNote = h.wheel2 && actual!==h.shift ? `<div style="font-size:15px;color:var(--muted)">（${actual===0?(h.shift>0?"すでに1位なので":"すでに最下位なので")+"順位は変わらず":`端まで来たので実際は${actual>0?"↑"+actual:"↓"+(-actual)}ランク`}）</div>` : "";
   const res2 = h.wheel2 ? (h.shift>0 ? `<span class="pos">🔥 大活躍！順位が ${h.shift}ランク アップ</span>` : h.shift<0 ? `<span class="neg">💥 チームと不和…順位が ${-h.shift}ランク ダウン</span>` : `🙂 順位は変わらず`) + clampNote : "";
   if (light && $("resultroot")) return; // 結果画面は接続状態の更新では描き直さない
   app.innerHTML = `<div id="resultroot">
-  <div class="panel"><h2>⭐ スター選手「${esc(h.star)}」争奪ルーレット</h2>
-    ${h.wheel1 ? `<div class="wheels">
-      <div class="wbox"><h3>① 獲得チームは？</h3>${wheelHTML("wh1",h.wheel1)}<div class="wres" id="wr1">${play?"":res1}</div></div>
-      ${h.wheel2 ? `<div class="wbox" id="wb2" style="${play?'visibility:hidden':''}"><h3>② 順位はどうなる？</h3>${wheelHTML("wh2",h.wheel2)}<div class="wres" id="wr2">${play?"":res2}</div></div>`:""}
-    </div>` : `<div style="font-size:20px;text-align:center">契約金を提示したチームがなかったため、今期のスターは見送り。</div>`}
+  <div class="panel"><h2>⭐ スター選手「${esc(h.star)}」争奪</h2>
+    ${h.wheel2 ? `<div style="font-size:24px;text-align:center;margin-bottom:10px">${res1}</div>
+      <div class="wheels"><div class="wbox"><h3>🎡 順位はどうなる？</h3>${wheelHTML("wh2",h.wheel2)}<div class="wres" id="wr2">${play?"":res2}</div></div></div>`
+      : `<div style="font-size:20px;text-align:center">契約金を提示したチームがなかったため、今期のスターは見送り。</div>`}
   </div>
   <div id="after" class="veil ${play?'':'show'}">
   <div class="row2">
@@ -620,18 +642,14 @@ function renderResult(app, light){
   ${ROLE==="host" ? (G.period<CFG.periods ? `<button class="big" onclick="hostNext()">▶ 第${G.period+1}期へ進む</button>` : `<button class="big" onclick="hostFinal()">🏆 優勝チームを発表！</button>`)
     : `<p style="text-align:center;color:var(--muted);font-size:17px">${G.period<CFG.periods?"GMが次の期に進めるまで待ってください":"GMの優勝発表を待ってください…🥁"}</p>`}
   </div></div>`;
-  if (h.wheel1){
+  if (h.wheel2){
     if (play){
       animated[animKey] = true;
       requestAnimationFrame(()=>{
-        spinTo("wh1", h.wheel1, 5000);
-        setTimeout(()=>{ $("wr1").innerHTML = res1;
-          if (h.wheel2){ $("wb2").style.visibility="visible"; setTimeout(()=>{ spinTo("wh2", h.wheel2, 4500);
-              setTimeout(()=>{ $("wr2").innerHTML = res2; setTimeout(()=>$("after").classList.add("show"), 1200); }, 4600); }, 700); }
-          else setTimeout(()=>$("after").classList.add("show"), 1500);
-        }, 5100);
+        setTimeout(()=>{ spinTo("wh2", h.wheel2, 5000);
+          setTimeout(()=>{ $("wr2").innerHTML = res2; setTimeout(()=>$("after").classList.add("show"), 1200); }, 5100); }, 800);
       });
-    } else { setFinalAngle("wh1", h.wheel1); if (h.wheel2) setFinalAngle("wh2", h.wheel2); }
+    } else setFinalAngle("wh2", h.wheel2);
   }
 }
 
@@ -639,22 +657,19 @@ function renderResult(app, light){
 function renderFinal(app){
   if ($("finalroot")) return;
   const T = G.teams;
-  const acquired = T.filter(t=>t.lastStreak>=CFG.periods).map(t=>t.id);
-  const order = [...T].sort((a,b)=> (acquired.includes(a.id)-acquired.includes(b.id)) || (b.cum-a.cum));
+  const order = [...T].sort((a,b)=> b.cum-a.cum);
   const champ = order[0];
   const myId = ROLE==="team" ? ME.teamId : null;
   app.innerHTML = `<div class="panel final" id="finalroot"><div class="drum" id="drum">🥁 優勝は……</div><div id="reveal" style="display:none">
     <div style="font-size:22px;color:var(--muted)">3シーズン累計利益 No.1</div>
     <div class="champ" style="color:${champ.color}">🏆 ${esc(champ.name)} 🏆</div>
     <div style="font-size:26px">累計利益 <b>${yen(champ.cum)}</b> 百万円</div>
-    ${myId ? `<div style="font-size:20px;margin-top:8px">あなたのチームは <b>${acquired.includes(myId)?'失格（外資に買収）':(order.findIndex(t=>t.id===myId)+1)+'位'}</b></div>`:""}
+    ${myId ? `<div style="font-size:20px;margin-top:8px">あなたのチームは <b>${order.findIndex(t=>t.id===myId)+1}位</b></div>`:""}
     <div class="tblwrap"><table style="max-width:820px;margin:22px auto 0;font-size:18px">
       <tr><th>順位</th><th style="text-align:left">チーム</th><th>累計利益</th><th>期末現金</th><th>借金</th><th>スタジアム</th></tr>
-      ${order.map((t,k)=>`<tr><td class="${t.id===myId?'me':''}">${acquired.includes(t.id)?'失格':(k+1)+'位'}</td><td class="${t.id===myId?'me':''}" style="text-align:left;color:${t.color};font-weight:bold">${esc(t.name)}</td>
+      ${order.map((t,k)=>`<tr><td class="${t.id===myId?'me':''}">${k+1}位</td><td class="${t.id===myId?'me':''}" style="text-align:left;color:${t.color};font-weight:bold">${esc(t.name)}</td>
         <td class="${t.cum<0?'neg':''} ${t.id===myId?'me':''}">${yen(t.cum)}</td><td class="${t.id===myId?'me':''}">${yen(t.cash)}</td><td class="${t.id===myId?'me':''}">${t.loan>0.5?yen(t.loan):'-'}</td><td class="${t.id===myId?'me':''}">${t.stadium}</td></tr>`).join("")}
     </table></div>
-    <div class="reveal">🕵️ <b>隠しルール公開</b>：3期連続で最下位のチームは<b>外資ファンドに買収</b>され、順位の対象外になります。<br>
-      ${acquired.length ? `今回は <b>${acquired.map(id=>esc(T.find(t=>t.id===id).name)).join("・")}</b> が買収されました…！` : "今回は該当チームなし。全チーム生き残りました！"}</div>
     ${ROLE==="host"?`<button class="ghost" style="margin-top:18px" onclick="hostEnd()">ゲームを終了して最初の画面へ</button>`:""}
   </div></div>`;
   setTimeout(()=>{ $("drum").style.display="none"; $("reveal").style.display="block"; confetti(); }, 2500);

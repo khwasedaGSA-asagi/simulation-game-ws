@@ -100,11 +100,10 @@
   .reveal{margin-top:18px;background:#3a0f14;border:1px solid #803040;border-radius:14px;padding:14px;font-size:18px}
   .msg{padding:10px 14px;border-radius:10px;background:#3a0f14;border:1px solid #803040;margin-top:12px}
   .ok{color:var(--good)}
-  .joinbox{display:flex;gap:28px;align-items:center;justify-content:center;flex-wrap:wrap}
-  .joininfo{text-align:center;flex:1;min-width:320px}
+  .joinbox{text-align:center}
   .linkrow{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
   .linkrow a{color:#9ad0ff;font-size:16px;word-break:break-all;background:#0e2140;padding:8px 12px;border-radius:8px;border:1px solid var(--line)}
-  .qr{background:#fff;border-radius:14px;padding:14px;text-align:center}
+  .qr{display:inline-block;background:#fff;border-radius:14px;padding:14px;text-align:center;margin-top:6px}
   .qr svg{width:260px;height:260px;display:block}
 </style>
 </head>
@@ -453,15 +452,13 @@ function renderHostLobby(app){
   G.submitted = {};
   const url = joinURL();
   app.innerHTML = `<div class="panel joinbox">
-      <div class="joininfo">
-        <div style="font-size:20px;color:var(--muted)">参加コード</div>
-        <div class="code">${G.code}</div>
-        <div style="font-size:17px;margin-bottom:12px">📱 QRコードを読み取る ／ 🔗 下のリンクを開く ／ ⌨️ このページで「チームとして参加」→ コードを入力</div>
-        <div class="linkrow"><a href="${esc(url)}" target="_blank" rel="noopener" id="joinlink">${esc(url)}</a>
-          <button class="ghost" onclick="copyLink()" id="copybtn">📋 コピー</button></div>
-        <div style="margin-top:12px">${connected ? '<span class="ok">● 参加受付中</span>' : '<span class="neg">● 通信サーバーに接続中…</span>'}</div>
-      </div>
+      <div style="font-size:20px;color:var(--muted)">参加コード</div>
+      <div class="code">${G.code}</div>
       <div class="qr">${qrSVG(url)}<div style="color:#333;font-size:14px;font-weight:bold;margin-top:4px">スマホ・PCで読み取って参加</div></div>
+      <div style="font-size:17px;margin:16px 0 12px">📱 QRコードを読み取る ／ 🔗 下のリンクを開く ／ ⌨️ このページで「チームとして参加」→ コードを入力</div>
+      <div class="linkrow"><a href="${esc(url)}" target="_blank" rel="noopener" id="joinlink">${esc(url)}</a>
+        <button class="ghost" onclick="copyLink()" id="copybtn">📋 コピー</button></div>
+      <div style="margin-top:12px">${connected ? '<span class="ok">● 参加受付中</span>' : '<span class="neg">● 通信サーバーに接続中…</span>'}</div>
     </div>
     <div class="panel"><h2>参加チーム（${G.teams.length}）</h2>${G.teams.length?teamChips(false):'<span class="hint">まだ参加チームがありません</span>'}
       <div style="margin-top:12px"><button class="ghost" onclick="addLocalTeam()">＋ このPCで代理入力するチームを追加</button></div></div>

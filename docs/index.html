@@ -115,10 +115,10 @@
     <h2 style="margin-top:0">📖 30秒ルール</h2>
     <ol>
       <li><b>目的</b>：3シーズン終了時の<b>累計利益</b>が一番多いチームが優勝。</li>
-      <li><b>決めるのは4つだけ</b>：💪強化費 ／ 🎟チケット代 ／ 🏟スタジアム（1期だけ） ／ ⭐スター契約金。</li>
+      <li><b>決めるのは4つだけ</b>：💪強化費 ／ 🎟チケット代 ／ 🏟スタジアム（毎期変更OK） ／ ⭐スター契約金。</li>
       <li><b>強化費</b>をかけるほど強くなり、<b>上位</b>になれば賞金が増え、お客さんも集まる。ただし強くなると<b>選手の年俸（固定費）</b>が上がり、一度上がると下がらない。</li>
       <li><b>お客さん</b>は「チームの強さ」と「チケットの安さ」で全チームが奪い合う。ただし<b>スタジアムの席数</b>より多くは入れない。</li>
-      <li><b>スタジアム</b>は1期に購入。代金は3期に分けて費用になる（<b>減価償却</b>）。ガラガラ（稼働率50%未満）だと価値が下がり<b>減損</b>で大損。</li>
+      <li><b>スタジアム</b>は毎期選べる。代金は残りの期間に分けて費用になる（<b>減価償却</b>）。ガラガラ（稼働率50%未満）だと価値が下がり<b>減損</b>で大損。途中で変えると古いスタジアムは<b>半値で売却</b>し、差額は<b>売却損</b>。</li>
       <li><b>スター選手</b>は毎期1人。契約金を提示すると<b>ルーレット</b>で獲得チームが決まる（高い金額ほど当たりやすい・交渉決裂もあり）。獲得したら、もう一度ルーレットで<b>順位が何ランク上がるか下がるか</b>が決まる！ 契約金を払うのは獲得したチームだけ。</li>
       <li>お金が足りなくなると自動で借金（利息10%）。</li>
     </ol>
@@ -141,6 +141,7 @@ const CFG = {
   failWeight: 100,       // ルーレットの「交渉決裂」枠の大きさ（契約金何百万円分か）
   rankRoulette: [ {d:3,p:.10},{d:2,p:.20},{d:1,p:.25},{d:0,p:.15},{d:-1,p:.20},{d:-2,p:.10} ],
   interest: 0.10, impairTh: 0.5, impairRate: 0.5, luck: 5,
+  saleRate: 0.5,         // スタジアムを変えたとき、古いスタジアムを簿価のこの割合で売却
   stars: ["エースストライカー","天才司令塔","スーパールーキー"],
   defaults: { invest:100, price:4000, stadium:"M", bid:0 },
 };
@@ -150,6 +151,7 @@ const yen = v => Math.round(v).toLocaleString();
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const sal = s => CFG.salary.reduce((a,[th,v]) => s>=th ? v : a, CFG.salary[0][1]);
 const preview = (prev, inv) => prev*CFG.keep + CFG.coef*Math.sqrt(inv);
+const stadiumPrice = (k, p) => CFG.stadiums[k].cost*(CFG.periods-p+1)/CFG.periods; // 残り期間分の価格
 const prizeOf = (rank, n) => n<=1 ? CFG.prizeTop : Math.round(CFG.prizeTop*(n-rank)/(n-1)/10)*10;
 const $ = id => document.getElementById(id);
 const rid = () => Math.random().toString(36).slice(2,10);
@@ -174,7 +176,6 @@ function pickWeighted(items, wkey){
 function playPeriod(G){
   const p = G.period, T = G.teams, N = T.length;
   const inp = T.map(t => ({...CFG.defaults, ...(G.lastInputs[t.id]||{}), bid:0, ...(G.inputs[t.id]||{})}));
-  if (p>1) inp.forEach((x,i)=>x.stadium = T[i].stadium);
   // ⭐ スター：ルーレット①（契約金に比例）
   const bidders = inp.map((x,i)=>({i, bid:+x.bid||0})).filter(b=>b.bid>=CFG.minBid);
   let wheel1=null, wheel2=null, winner=-1, shift=0, pay=0;
@@ -195,10 +196,15 @@ function playPeriod(G){
   }
   const res = T.map((t,i)=>{
     const x = inp[i];
-    if (p===1){ t.stadium = x.stadium; t.book = CFG.stadiums[x.stadium].cost; }
+    let purchase = 0, saleCash = 0, saleLoss = 0, changedFrom = null;
+    if (p===1){ t.stadium = x.stadium; t.book = CFG.stadiums[x.stadium].cost; purchase = t.book; }
+    else if (x.stadium !== t.stadium){
+      changedFrom = t.stadium; saleCash = t.book*CFG.saleRate; saleLoss = t.book - saleCash;
+      t.stadium = x.stadium; t.book = stadiumPrice(x.stadium, p); purchase = t.book;
+    }
     const luck = Math.round((Math.random()*2-1)*CFG.luck);
     const strength = Math.max(10, preview(t.strength, +x.invest) + luck);
-    return { id:t.id, i, invest:+x.invest, price:+x.price, strength, starPay: i===winner?pay:0, purchase: p===1?t.book:0, star: i===winner };
+    return { id:t.id, i, invest:+x.invest, price:+x.price, strength, starPay: i===winner?pay:0, purchase, saleCash, saleLoss, changedFrom, newPrice: purchase, star: i===winner };
   });
   // 順位：強さ順 → スター獲得チームをルーレットの分だけ移動
   const order = [...res].sort((a,b)=>b.strength-a.strength || a.i-b.i);
@@ -225,19 +231,20 @@ function playPeriod(G){
     const after = t.book - r.dep;
     r.impair = (p<CFG.periods && r.util<CFG.impairTh) ? after*CFG.impairRate : 0;
     r.interest = t.loan*CFG.interest;
-    r.profit = r.ticket + r.prize - r.invest - r.salary - r.dep - r.impair - r.starPay - r.interest;
-    let cash = t.cash - r.purchase + r.ticket + r.prize - r.invest - r.salary - r.starPay - r.interest, loan = t.loan, borrowed=0;
+    r.profit = r.ticket + r.prize - r.invest - r.salary - r.dep - r.impair - r.saleLoss - r.starPay - r.interest;
+    let cash = t.cash - r.purchase + r.saleCash + r.ticket + r.prize - r.invest - r.salary - r.starPay - r.interest, loan = t.loan, borrowed=0;
     if (cash<0){ borrowed=-cash; loan+=borrowed; cash=0; } else if (loan>0){ const rp=Math.min(cash,loan); loan-=rp; cash-=rp; }
     t.strength=r.strength; t.salary=r.salary; t.book=after-r.impair; t.cash=cash; t.loan=loan; t.cum+=r.profit;
     t.lastStreak = r.rank===N ? t.lastStreak+1 : 0;
     r.cum=t.cum; r.cash=cash; r.loan=loan;
     const nm = `<b style="color:${t.color}">${esc(t.name)}</b>`;
+    if (r.changedFrom) notes.push(`<span class="tag">売却損</span>${nm}：スタジアムを ${r.changedFrom}→${t.stadium} に変更。古いスタジアム（簿価 ${yen(r.saleCash+r.saleLoss)}）を半値の ${yen(r.saleCash)} で売却し、差額 <b class="neg">▲${yen(r.saleLoss)}</b> が売却損。新しいスタジアム（${yen(r.newPrice)}）は残り${CFG.periods-p+1}期で減価償却。`);
     if (r.impair>0) notes.push(`<span class="tag">減損</span>${nm}：スタジアム稼働率 ${(r.util*100).toFixed(0)}%（50%未満）。スタジアムの価値が下がったとみなし <b class="neg">▲${yen(r.impair)}</b> を一気に費用計上。`);
     if (salUp && p>1) notes.push(`<span class="tag">固定費</span>${nm}：強くなったので年俸が ${yen(r.salary)} に上昇。弱くなってもこの年俸は下がらない。`);
     if (r.lost>1) notes.push(`<span class="tag">機会損失</span>${nm}：満員で ${yen(r.lost)}千人 が入れず。もっと高いチケット代でも満員にできたかも？`);
     if (borrowed>0) notes.push(`<span class="tag">借入</span>${nm}：お金が足りず ${yen(borrowed)} を借入（来期から利息10%）。利益が出ていても現金が足りないことがある！`);
   });
-  if (p===1) notes.unshift(`<span class="tag">減価償却</span>スタジアムの購入代金は払った期に全額費用にせず、<b>3期に分けて</b>費用にします（S:${yen(CFG.stadiums.S.cost/3)}／M:${yen(CFG.stadiums.M.cost/3)}／L:${yen(CFG.stadiums.L.cost/3)} 百万円ずつ）。だから1期目は「現金は大きく減るのに利益はそれほど減らない」。`);
+  if (p===1) notes.unshift(`<span class="tag">減価償却</span>スタジアムの購入代金は払った期に全額費用にせず、<b>3期に分けて</b>費用にします（S:${yen(CFG.stadiums.S.cost/3)}／M:${yen(CFG.stadiums.M.cost/3)}／L:${yen(CFG.stadiums.L.cost/3)} 百万円ずつ）。だから1期目は「現金は大きく減るのに利益はそれほど減らない」。2期目以降に別のスタジアムへ変えることもできます（古いスタジアムは半値で売却）。`);
   G.history.push({ period:p, star:CFG.stars[p-1], res, wheel1, wheel2, winner, winnerId: winner>=0?T[winner].id:null, shift, pay, notes });
   T.forEach((t,i)=>{ G.lastInputs[t.id] = inp[i]; });
   G.inputs = {}; G.phase = "result";
@@ -258,7 +265,7 @@ function setWho(){
 }
 
 /* ---------- ホスト ---------- */
-function newCode(){ const a="ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; let s=""; for(let k=0;k<5;k++) s+=a[Math.floor(Math.random()*a.length)]; return s; }
+function newCode(){ let s=""; for(let k=0;k<6;k++) s+=Math.floor(Math.random()*10); return s; }
 function hostSave(){ localStorage.setItem("stwars-host", JSON.stringify({...G, tokens: G.tokens})); }
 function startHost(resume){
   ROLE = "host";
@@ -341,7 +348,7 @@ function hostEnd(){
 
 /* ---------- チーム ---------- */
 function joinGame(code, name){
-  code = code.trim().toUpperCase(); name = name.trim();
+  code = code.replace(/\D/g,""); name = name.trim();
   if (!code || !name){ $("joinmsg").innerHTML = `<div class="msg">参加コードとチーム名を入れてください</div>`; return; }
   const saved = JSON.parse(localStorage.getItem("stwars-team")||"null");
   const token = saved && saved.code===code ? saved.token : rid()+rid();
@@ -374,7 +381,7 @@ function status(html){ const s=$("tstatus"); if (s) s.innerHTML = html ? `<div c
 function teamOnMsg(m){
   if (m.type==="welcome"){ ME.teamId=m.teamId; ME.name=m.name; localStorage.setItem("stwars-team", JSON.stringify(ME)); connected=true; setWho(); if (m.input) myInput={...myInput,...m.input,bid:m.input.bid||0}; status(""); }
   else if (m.type==="state"){ const prev = G; G = m.state; connected=true; setWho();
-    if (prev && prev.period!==G.period) myInput.bid = 0;
+    if (prev && prev.period!==G.period){ myInput.bid = 0; const t = G.teams.find(t=>t.id===ME.teamId); if (t && t.stadium) myInput.stadium = t.stadium; }
     render(); }
   else if (m.type==="error"){ status(esc(m.msg)); if (!ME.teamId){ localStorage.removeItem("stwars-team"); } }
   else if (m.type==="ack"){ const b=$("submitted"); if (b) b.innerHTML = `<span class="ok">✅ 第${m.period}期の内容を提出しました（試合開始までは何度でも修正できます）</span>`; }
@@ -410,13 +417,13 @@ function renderSteps(){
   }).join("") + `<span class="step ${G.final?'on':''}">🏆 結果</span>`;
 }
 function renderStart(app){
-  const code = (QS.get("code")||"").toUpperCase();
+  const code = (QS.get("code")||"").replace(/\D/g,"");
   const saved = JSON.parse(localStorage.getItem("stwars-team")||"null");
   const host = JSON.parse(localStorage.getItem("stwars-host")||"null");
   app.innerHTML = `<div class="center">
     <div class="panel"><h2>🎮 チームとして参加</h2>
       <p class="hint" style="font-size:14px">GMの画面に出ている<b>参加コード</b>と、自分たちの<b>チーム名</b>を入れてください。</p>
-      <input class="txt" id="jcode" placeholder="参加コード（例：K7MPQ）" value="${esc(code || (saved?.code||""))}" style="text-transform:uppercase;letter-spacing:.15em;margin-bottom:10px">
+      <input class="txt" id="jcode" placeholder="参加コード（6けたの数字）" inputmode="numeric" value="${esc(code || (saved?.code||""))}" oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,6)" style="letter-spacing:.2em;margin-bottom:10px">
       <input class="txt" id="jname" placeholder="チーム名（例：レッドファイア）" maxlength="16" value="${esc(saved?.name||"")}">
       <button class="big sub" onclick="joinGame($('jcode').value,$('jname').value)">参加する</button>
       <div id="joinmsg"></div></div>
@@ -453,7 +460,7 @@ function renderTeamLobby(app){
     <button class="ghost" style="margin-top:16px" onclick="leaveTeam()">参加をやめる</button></div>`;
 }
 function inputCardHTML(t, x, p, prefix){
-  const st = p===1 ? x.stadium : t.stadium;
+  const st = x.stadium || t.stadium;
   const pv = preview(t.strength, x.invest);
   return `<div class="field"><label>💪 強化費 <span class="val">${x.invest}</span></label>
       <input type="range" min="0" max="400" step="50" value="${x.invest}" oninput="liveVal(this,'')" onchange="${prefix}('invest',this.value)">
@@ -461,9 +468,9 @@ function inputCardHTML(t, x, p, prefix){
     <div class="field"><label>🎟 チケット代 <span class="val">${(+x.price).toLocaleString()}円</span></label>
       <input type="range" min="2000" max="8000" step="500" value="${x.price}" oninput="liveVal(this,'円')" onchange="${prefix}('price',this.value)">
       <div class="hint">安いほどお客さんが増える</div></div>
-    <div class="field"><label>🏟 スタジアム <span class="hint">${p>1?'（購入済み）':'（1期のみ選択）'}</span></label>
+    <div class="field"><label>🏟 スタジアム <span class="hint">${p>1?`今：${t.stadium}（変えると今のは半値で売却）`:'（毎期変更できる）'}</span></label>
       <div class="seg">${Object.entries(CFG.stadiums).map(([k,v])=>
-        `<button class="${st===k?'on':''}" ${p>1?'disabled':''} onclick="${prefix}('stadium','${k}')">${k}<span>${v.cap}千席／${v.cost}</span></button>`).join("")}</div></div>
+        `<button class="${st===k?'on':''}" onclick="${prefix}('stadium','${k}')">${k}<span>${v.cap}千席／${p>1&&k===t.stadium?'継続':yen(stadiumPrice(k,p))}</span></button>`).join("")}</div></div>
     <div class="field"><label>⭐ スター「${CFG.stars[p-1]}」契約金 <span class="hint">0＝見送り／最低${CFG.minBid}</span></label>
       <input class="bid" type="number" min="0" step="10" value="${x.bid}" onchange="${prefix}('bid',this.value)">
       <div class="hint">高いほどルーレットで当たりやすい。払うのは獲得できた時だけ。</div></div>`;
@@ -549,7 +556,7 @@ function renderResult(app, light){
   const animKey = `${G.code}-${h.period}`;
   const play = !animated[animKey] && !light && !!h.wheel1;
   const rows = [["チケット収入",r=>r.ticket],["順位賞金",r=>r.prize],["強化費",r=>-r.invest],["選手年俸（固定費）",r=>-r.salary],
-    ["スタジアム減価償却",r=>-r.dep],["減損損失",r=>-r.impair],["スター契約金",r=>-r.starPay],["支払利息",r=>-r.interest]];
+    ["スタジアム減価償却",r=>-r.dep],["減損損失",r=>-r.impair],["スタジアム売却損",r=>-r.saleLoss],["スター契約金",r=>-r.starPay],["支払利息",r=>-r.interest]];
   const cell = (v,me) => `<td class="${v<-0.5?'neg':''} ${me?'me':''}">${Math.abs(v)<0.5?'-':yen(v)}</td>`;
   const res1 = h.wheel1 ? (h.winnerId ? `🎉 ${tname(h.winnerId)} が獲得！（契約金 ${yen(h.pay)}）` : `😢 交渉決裂…今期は誰も獲得できず`) : "";
   const wr = h.res.find(r=>r.star); const actual = wr ? wr.baseRank-wr.rank : 0;
@@ -641,7 +648,7 @@ function confetti(){
 (function boot(){
   if (typeof Peer === "undefined"){ $("app").innerHTML = `<div class="center panel"><h2>通信ライブラリを読み込めませんでした</h2><p>vendor/peerjs.min.js が見つかりません。</p></div>`; return; }
   const saved = JSON.parse(localStorage.getItem("stwars-team")||"null");
-  const code = (QS.get("code")||"").toUpperCase();
+  const code = (QS.get("code")||"").replace(/\D/g,"");
   if (saved && saved.token && (!code || code===saved.code)){ ME = saved; ROLE="team"; render(); connectTeam(); return; }
   render(); if (!code) openRules();
 })();

@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>スタジアム・ウォーズ ― スポーツチーム経営ゲーム</title>
+<script src="vendor/peerjs.min.js"></script>
+<style>
+  :root{--bg:#0b1f3a;--panel:#13294b;--panel2:#1b3560;--line:#2c4a7a;--text:#f2f5fa;--muted:#9fb3d1;--accent:#ffc83d;--good:#3ddc84;--bad:#ff6b6b}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Hiragino Sans","Yu Gothic UI","Meiryo",system-ui,sans-serif;background:radial-gradient(circle at 50% -20%,#1d4b8f 0,var(--bg) 60%);color:var(--text);min-height:100vh}
+  header{display:flex;align-items:center;gap:14px;padding:12px 22px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  h1{font-size:22px;margin:0}
+  h1 small{font-size:12px;color:var(--muted);font-weight:normal;margin-left:8px}
+  .steps{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
+  .step{padding:5px 12px;border-radius:999px;background:var(--panel);color:var(--muted);font-weight:bold;font-size:13px}
+  .step.on{background:var(--accent);color:#222}.step.done{background:#2e5d3a;color:#c9f5d6}
+  .who{font-size:13px;padding:5px 12px;border-radius:999px;border:1px solid var(--line)}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;background:var(--bad)}
+  .dot.on{background:var(--good)}
+  button{font-family:inherit;cursor:pointer;border:0;border-radius:10px;font-weight:bold}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .ghost{background:transparent;color:var(--muted);border:1px solid var(--line);padding:6px 12px;font-size:13px}
+  .ghost:hover{color:var(--text)}
+  main{max-width:1400px;margin:0 auto;padding:20px 22px 60px}
+  .center{max-width:640px;margin:30px auto}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-bottom:16px}
+  .panel h2{margin:0 0 12px;font-size:20px}
+  .banner{background:linear-gradient(90deg,#2a1f00,#5a4300);border:1px solid #806000;border-radius:14px;padding:12px 18px;margin-bottom:16px;font-size:17px}
+  .banner b{color:var(--accent)}
+  .big{display:block;margin:22px auto 0;font-size:24px;padding:14px 50px;background:var(--accent);color:#1a1a1a;box-shadow:0 6px 0 #a87e00}
+  .big:active{transform:translateY(3px);box-shadow:0 3px 0 #a87e00}
+  .big.sub{background:#4dabf7;color:#0b1f3a;box-shadow:0 6px 0 #22679e}
+  .txt{width:100%;font-size:22px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#0e2140;color:var(--text);font-family:inherit}
+  .code{font-size:72px;font-weight:900;letter-spacing:.2em;color:var(--accent);text-align:center;font-family:Consolas,monospace}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;border-top:6px solid var(--c)}
+  .card h3{margin:0 0 2px;font-size:20px;color:var(--c)}
+  .card .sub{font-size:12px;color:var(--muted);margin-bottom:10px}
+  .mycard{max-width:560px;margin:0 auto}
+  .mycard .field{padding:14px}.mycard .val{font-size:26px}
+  .field{background:var(--panel2);border-radius:12px;padding:10px;margin-bottom:10px}
+  .field label{display:flex;justify-content:space-between;align-items:center;font-size:15px;color:var(--muted);margin-bottom:6px}
+  .field .val{font-size:20px;font-weight:bold;color:var(--text)}
+  input[type=range]{width:100%;accent-color:var(--c)}
+  .hint{font-size:12px;color:var(--muted);margin-top:4px}
+  .seg{display:flex;gap:6px}
+  .seg button{flex:1;padding:8px 0;background:#0e2140;color:var(--muted);font-size:16px;border:1px solid var(--line)}
+  .seg button.on{background:var(--c);color:#111;border-color:var(--c)}
+  .seg button span{display:block;font-size:10px;font-weight:normal}
+  .bid{width:100%;font-size:22px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:#0e2140;color:var(--text)}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{padding:6px 12px;border-radius:999px;background:var(--panel2);border:2px solid var(--c);font-weight:bold;font-size:15px}
+  .chip.ok{background:var(--c);color:#111}
+  .chip .x{margin-left:8px;cursor:pointer;opacity:.7}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media (max-width:1000px){.row2{grid-template-columns:1fr}}
+  .rank{display:flex;align-items:center;gap:12px;padding:7px 0;border-bottom:1px dashed var(--line)}
+  .rank .no{font-size:24px;font-weight:900;width:46px;text-align:center}
+  .rank .nm{width:180px;font-weight:bold;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rank.me{background:rgba(255,200,61,.12);border-radius:8px}
+  .bar{flex:1;height:20px;background:#0e2140;border-radius:6px;overflow:hidden;position:relative;min-width:80px}
+  .bar i{display:block;height:100%;border-radius:6px}
+  .bar em{position:absolute;right:6px;top:0;font-size:12px;font-style:normal;line-height:20px;white-space:nowrap}
+  .prize{width:90px;text-align:right;color:var(--accent);font-weight:bold}
+  .mv{font-size:13px;width:70px;text-align:center}
+  .tblwrap{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-size:15px}
+  th,td{padding:7px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{color:var(--muted);font-weight:normal;font-size:13px}
+  td:first-child,th:first-child{text-align:left}
+  td.me,th.me{background:rgba(255,200,61,.12)}
+  tr.total td{font-weight:bold;font-size:17px;border-top:2px solid var(--muted)}
+  .pos{color:var(--good)}.neg{color:var(--bad)}
+  .notes li{margin-bottom:6px;line-height:1.6}
+  .tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:999px;background:#0e2140;border:1px solid var(--line);margin-right:6px;color:var(--accent)}
+  .veil{opacity:0;pointer-events:none;transition:opacity .8s}
+  .veil.show{opacity:1;pointer-events:auto}
+  /* ルーレット */
+  .wheels{display:flex;gap:30px;justify-content:center;flex-wrap:wrap}
+  .wbox{text-align:center;width:340px}
+  .wbox h3{margin:0 0 8px;font-size:17px;color:var(--muted)}
+  .wheelwrap{position:relative;width:300px;height:300px;margin:0 auto}
+  .pointer{position:absolute;left:50%;top:-8px;transform:translateX(-50%);width:0;height:0;border-left:16px solid transparent;border-right:16px solid transparent;border-top:30px solid #fff;z-index:2;filter:drop-shadow(0 2px 2px #000)}
+  .wheel{width:300px;height:300px;border-radius:50%;border:6px solid #fff;position:relative;box-shadow:0 0 30px rgba(0,0,0,.5)}
+  .wheel .lb{position:absolute;left:50%;top:50%;width:0;height:0}
+  .wheel .lb span{position:absolute;transform:translate(-50%,-50%);font-weight:bold;font-size:15px;text-align:center;line-height:1.1;color:#111;white-space:nowrap;text-shadow:0 0 3px rgba(255,255,255,.8)}
+  .wres{min-height:64px;margin-top:12px;font-size:22px;font-weight:bold}
+  .final{text-align:center}
+  .final .champ{font-size:60px;font-weight:900;margin:10px 0;animation:pop .8s ease-out}
+  @keyframes pop{0%{transform:scale(.2);opacity:0}70%{transform:scale(1.15)}100%{transform:scale(1);opacity:1}}
+  .drum{font-size:40px;color:var(--muted);padding:40px}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:10}
+  .modal.on{display:flex}
+  .modal .box{background:var(--panel);border:1px solid var(--line);border-radius:18px;max-width:760px;width:92%;padding:22px 26px;max-height:90vh;overflow:auto}
+  .modal li{margin-bottom:10px;line-height:1.6;font-size:17px}
+  .confetti{position:fixed;top:-10px;width:10px;height:16px;z-index:5;animation:fall linear forwards}
+  @keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+  .reveal{margin-top:18px;background:#3a0f14;border:1px solid #803040;border-radius:14px;padding:14px;font-size:18px}
+  .msg{padding:10px 14px;border-radius:10px;background:#3a0f14;border:1px solid #803040;margin-top:12px}
+  .ok{color:var(--good)}
+</style>
+</head>
+<body>
+<header>
+  <h1>⚽ スタジアム・ウォーズ<small>チーム対戦・3シーズン制 ／ 一番儲けたチームが優勝</small></h1>
+  <div class="steps" id="steps"></div>
+  <span class="who" id="who"></span>
+  <button class="ghost" onclick="openRules()">ルール</button>
+</header>
+<main id="app"></main>
+
+<div class="modal" id="rules" onclick="if(event.target===this)this.classList.remove('on')">
+  <div class="box">
+    <h2 style="margin-top:0">📖 30秒ルール</h2>
+    <ol>
+      <li><b>目的</b>：3シーズン終了時の<b>累計利益</b>が一番多いチームが優勝。</li>
+      <li><b>決めるのは4つだけ</b>：💪強化費 ／ 🎟チケット代 ／ 🏟スタジアム（1期だけ） ／ ⭐スター契約金。</li>
+      <li><b>強化費</b>をかけるほど強くなり、<b>上位</b>になれば賞金が増え、お客さんも集まる。ただし強くなると<b>選手の年俸（固定費）</b>が上がり、一度上がると下がらない。</li>
+      <li><b>お客さん</b>は「チームの強さ」と「チケットの安さ」で全チームが奪い合う。ただし<b>スタジアムの席数</b>より多くは入れない。</li>
+      <li><b>スタジアム</b>は1期に購入。代金は3期に分けて費用になる（<b>減価償却</b>）。ガラガラ（稼働率50%未満）だと価値が下がり<b>減損</b>で大損。</li>
+      <li><b>スター選手</b>は毎期1人。契約金を提示すると<b>ルーレット</b>で獲得チームが決まる（高い金額ほど当たりやすい・交渉決裂もあり）。獲得したら、もう一度ルーレットで<b>順位が何ランク上がるか下がるか</b>が決まる！ 契約金を払うのは獲得したチームだけ。</li>
+      <li>お金が足りなくなると自動で借金（利息10%）。</li>
+    </ol>
+    <button class="big" style="font-size:18px;padding:10px 30px" onclick="document.getElementById('rules').classList.remove('on')">わかった！</button>
+  </div>
+</div>
+
+<script>
+/* ===================== 設定（ゲームバランスはここで調整） ===================== */
+const CFG = {
+  periods: 3,
+  marketPerTeam: 200,    // 観客市場（千人）＝チーム数×この値
+  basePrice: 4000,
+  cash0: 600, s0: 100, keep: 0.5, coef: 5,
+  priceElas: 2, strElas: 1.5,
+  stadiums: { S:{cap:150,cost:300}, M:{cap:250,cost:600}, L:{cap:400,cost:1050} },
+  prizeTop: 300,         // 1位の賞金。最下位0まで直線的に減る
+  salary: [[0,200],[110,260],[130,340],[150,430],[170,520]],
+  minBid: 50,
+  failWeight: 100,       // ルーレットの「交渉決裂」枠の大きさ（契約金何百万円分か）
+  rankRoulette: [ {d:3,p:.10},{d:2,p:.20},{d:1,p:.25},{d:0,p:.15},{d:-1,p:.20},{d:-2,p:.10} ],
+  interest: 0.10, impairTh: 0.5, impairRate: 0.5, luck: 5,
+  stars: ["エースストライカー","天才司令塔","スーパールーキー"],
+  defaults: { invest:100, price:4000, stadium:"M", bid:0 },
+};
+const COLORS = ["#ff6b6b","#4dabf7","#3ddc84","#ffc83d","#c084fc","#ff9f43","#20c997","#f783ac","#a9e34b","#74c0fc","#e599f7","#ffd8a8"];
+const PEER_PREFIX = "stadiumwars26-";
+const yen = v => Math.round(v).toLocaleString();
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const sal = s => CFG.salary.reduce((a,[th,v]) => s>=th ? v : a, CFG.salary[0][1]);
+const preview = (prev, inv) => prev*CFG.keep + CFG.coef*Math.sqrt(inv);
+const prizeOf = (rank, n) => n<=1 ? CFG.prizeTop : Math.round(CFG.prizeTop*(n-rank)/(n-1)/10)*10;
+const $ = id => document.getElementById(id);
+const rid = () => Math.random().toString(36).slice(2,10);
+const QS = new URLSearchParams(location.search);
+function peerOpts(){
+  const o = { debug: 1 };
+  if (QS.get("peerhost")) { o.host = QS.get("peerhost"); o.port = +(QS.get("peerport")||9000); o.path = QS.get("peerpath")||"/"; o.secure = QS.get("peersecure")==="1"; }
+  return o;
+}
+
+/* ===================== 共通：ゲーム計算（GMのPCだけで実行） ===================== */
+function newTeam(id, name, idx, local){
+  return { id, name, color: COLORS[idx % COLORS.length], local: !!local, online: !!local,
+    stadium:null, strength:CFG.s0, salary:sal(CFG.s0), cash:CFG.cash0, loan:0, book:0, cum:0, lastStreak:0 };
+}
+function pickWeighted(items, wkey){
+  const tot = items.reduce((a,x)=>a+x[wkey],0);
+  let r = Math.random()*tot;
+  for (let k=0;k<items.length;k++){ r -= items[k][wkey]; if (r<0) return k; }
+  return items.length-1;
+}
+function playPeriod(G){
+  const p = G.period, T = G.teams, N = T.length;
+  const inp = T.map(t => ({...CFG.defaults, ...(G.lastInputs[t.id]||{}), bid:0, ...(G.inputs[t.id]||{})}));
+  if (p>1) inp.forEach((x,i)=>x.stadium = T[i].stadium);
+  // ⭐ スター：ルーレット①（契約金に比例）
+  const bidders = inp.map((x,i)=>({i, bid:+x.bid||0})).filter(b=>b.bid>=CFG.minBid);
+  let wheel1=null, wheel2=null, winner=-1, shift=0, pay=0;
+  if (bidders.length){
+    const slices = bidders.map(b=>({label:T[b.i].name, sub:`${yen(b.bid)}`, w:b.bid, color:T[b.i].color, team:b.i}));
+    slices.push({label:"交渉決裂", sub:"", w:CFG.failWeight, color:"#6c7a91", team:-1});
+    const k = pickWeighted(slices, "w");
+    wheel1 = { slices: slices.map(({label,sub,w,color})=>({label,sub,w,color})), target:k, frac:0.15+Math.random()*0.7 };
+    winner = slices[k].team;
+    if (winner>=0){
+      pay = bidders.find(b=>b.i===winner).bid;
+      const rs = CFG.rankRoulette.map(r=>({label:(r.d>0?`↑${r.d}`:r.d<0?`↓${-r.d}`:"±0"), sub:"ランク", w:r.p,
+        color: r.d>0 ? ["#3ddc84","#2fb36a","#1f8a50"][r.d-1] || "#3ddc84" : r.d<0 ? ["#ff8787","#e03131"][-r.d-1] || "#e03131" : "#adb5bd", d:r.d}));
+      const k2 = pickWeighted(rs, "w");
+      shift = rs[k2].d;
+      wheel2 = { slices: rs.map(({label,sub,w,color})=>({label,sub,w,color})), target:k2, frac:0.15+Math.random()*0.7 };
+    }
+  }
+  const res = T.map((t,i)=>{
+    const x = inp[i];
+    if (p===1){ t.stadium = x.stadium; t.book = CFG.stadiums[x.stadium].cost; }
+    const luck = Math.round((Math.random()*2-1)*CFG.luck);
+    const strength = Math.max(10, preview(t.strength, +x.invest) + luck);
+    return { id:t.id, i, invest:+x.invest, price:+x.price, strength, starPay: i===winner?pay:0, purchase: p===1?t.book:0, star: i===winner };
+  });
+  // 順位：強さ順 → スター獲得チームをルーレットの分だけ移動
+  const order = [...res].sort((a,b)=>b.strength-a.strength || a.i-b.i);
+  order.forEach((r,k)=>r.baseRank=k+1);
+  if (winner>=0){
+    const pos = order.findIndex(r=>r.i===winner);
+    const [w] = order.splice(pos,1);
+    order.splice(Math.min(N-1, Math.max(0, pos-shift)), 0, w);
+  }
+  order.forEach((r,k)=>r.rank=k+1);
+  // 観客
+  const market = CFG.marketPerTeam*N;
+  const wts = res.map(r=>Math.pow(r.strength/100,CFG.strElas)*Math.pow(CFG.basePrice/r.price,CFG.priceElas));
+  const W = wts.reduce((a,b)=>a+b,0);
+  const notes = [];
+  res.forEach((r,k)=>{
+    const t = T[r.i];
+    const cap = CFG.stadiums[t.stadium].cap;
+    r.stadium = t.stadium; r.cap = cap;
+    r.demand = market*wts[k]/W; r.att = Math.min(r.demand, cap); r.util = r.att/cap; r.lost = r.demand-r.att;
+    r.ticket = r.att*r.price/1000; r.prize = prizeOf(r.rank, N);
+    r.salary = Math.max(t.salary, sal(r.strength)); const salUp = r.salary>t.salary;
+    r.dep = t.book/(CFG.periods-p+1);
+    const after = t.book - r.dep;
+    r.impair = (p<CFG.periods && r.util<CFG.impairTh) ? after*CFG.impairRate : 0;
+    r.interest = t.loan*CFG.interest;
+    r.profit = r.ticket + r.prize - r.invest - r.salary - r.dep - r.impair - r.starPay - r.interest;
+    let cash = t.cash - r.purchase + r.ticket + r.prize - r.invest - r.salary - r.starPay - r.interest, loan = t.loan, borrowed=0;
+    if (cash<0){ borrowed=-cash; loan+=borrowed; cash=0; } else if (loan>0){ const rp=Math.min(cash,loan); loan-=rp; cash-=rp; }
+    t.strength=r.strength; t.salary=r.salary; t.book=after-r.impair; t.cash=cash; t.loan=loan; t.cum+=r.profit;
+    t.lastStreak = r.rank===N ? t.lastStreak+1 : 0;
+    r.cum=t.cum; r.cash=cash; r.loan=loan;
+    const nm = `<b style="color:${t.color}">${esc(t.name)}</b>`;
+    if (r.impair>0) notes.push(`<span class="tag">減損</span>${nm}：スタジアム稼働率 ${(r.util*100).toFixed(0)}%（50%未満）。スタジアムの価値が下がったとみなし <b class="neg">▲${yen(r.impair)}</b> を一気に費用計上。`);
+    if (salUp && p>1) notes.push(`<span class="tag">固定費</span>${nm}：強くなったので年俸が ${yen(r.salary)} に上昇。弱くなってもこの年俸は下がらない。`);
+    if (r.lost>1) notes.push(`<span class="tag">機会損失</span>${nm}：満員で ${yen(r.lost)}千人 が入れず。もっと高いチケット代でも満員にできたかも？`);
+    if (borrowed>0) notes.push(`<span class="tag">借入</span>${nm}：お金が足りず ${yen(borrowed)} を借入（来期から利息10%）。利益が出ていても現金が足りないことがある！`);
+  });
+  if (p===1) notes.unshift(`<span class="tag">減価償却</span>スタジアムの購入代金は払った期に全額費用にせず、<b>3期に分けて</b>費用にします（S:${yen(CFG.stadiums.S.cost/3)}／M:${yen(CFG.stadiums.M.cost/3)}／L:${yen(CFG.stadiums.L.cost/3)} 百万円ずつ）。だから1期目は「現金は大きく減るのに利益はそれほど減らない」。`);
+  G.history.push({ period:p, star:CFG.stars[p-1], res, wheel1, wheel2, winner, winnerId: winner>=0?T[winner].id:null, shift, pay, notes });
+  T.forEach((t,i)=>{ G.lastInputs[t.id] = inp[i]; });
+  G.inputs = {}; G.phase = "result";
+}
+
+/* ===================== 役割・状態 ===================== */
+let ROLE = null;      // "host" | "team"
+let G = null;         // ホスト：完全な状態 ／ チーム：ホストから届いた公開状態
+let ME = null;        // チーム：{code, token, name, teamId}
+let peer = null, conn = null, conns = {}; // ホスト：token→conn
+let myInput = {...CFG.defaults};
+let lastKey = "", animated = {}, connected = false;
+
+function setWho(){
+  if (ROLE==="host") $("who").innerHTML = `🖥 GM ／ コード <b>${G.code}</b> <span class="dot ${connected?'on':''}"></span>`;
+  else if (ROLE==="team" && ME) $("who").innerHTML = `<span class="dot ${connected?'on':''}"></span>${esc(ME.name)}`;
+  else $("who").innerHTML = "";
+}
+
+/* ---------- ホスト ---------- */
+function newCode(){ const a="ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; let s=""; for(let k=0;k<5;k++) s+=a[Math.floor(Math.random()*a.length)]; return s; }
+function hostSave(){ localStorage.setItem("stwars-host", JSON.stringify({...G, tokens: G.tokens})); }
+function startHost(resume){
+  ROLE = "host";
+  if (resume) resume.teams.forEach(t=>{ if(!t.local) t.online=false; });
+  G = resume || { code:newCode(), phase:"lobby", period:1, teams:[], tokens:{}, inputs:{}, lastInputs:{}, history:[], final:false };
+  hostSave(); render();
+  openHostPeer();
+}
+function openHostPeer(){
+  if (peer) try{ peer.destroy(); }catch(e){}
+  peer = new Peer(PEER_PREFIX+G.code, peerOpts());
+  peer.on("open", ()=>{ connected = true; setWho(); render(true); });
+  peer.on("connection", c => {
+    c.on("data", m => hostOnMsg(c, m));
+    c.on("close", ()=>{ for (const [tok,cc] of Object.entries(conns)) if (cc===c){ delete conns[tok]; const t=G.teams.find(t=>t.id===G.tokens[tok]); if(t){t.online=false; broadcast(); render(true);} } });
+  });
+  peer.on("disconnected", ()=>{ connected=false; setWho(); setTimeout(()=>{ try{ peer.reconnect(); }catch(e){} }, 2000); });
+  peer.on("error", e => {
+    if (e.type==="unavailable-id"){
+      if (G.phase==="lobby" && !G.teams.some(t=>!t.local)){ G.code = newCode(); hostSave(); }
+      setTimeout(openHostPeer, 3000);
+    } else if (e.type==="network" || e.type==="server-error" || e.type==="socket-error"){ connected=false; setWho(); setTimeout(openHostPeer, 4000); }
+  });
+}
+function hostOnMsg(c, m){
+  if (!m || typeof m!=="object") return;
+  if (m.type==="join"){
+    const tok = String(m.token||"").slice(0,40);
+    let id = G.tokens[tok];
+    if (!id){
+      if (G.phase!=="lobby") { c.send({type:"error", msg:"ゲームはすでに始まっています。GMに相談してください。"}); return; }
+      const name = String(m.name||"").trim().slice(0,16) || `チーム${G.teams.length+1}`;
+      if (G.teams.some(t=>t.name===name)) { c.send({type:"error", msg:`「${name}」はすでに使われています。別のチーム名にしてください。`}); return; }
+      id = rid(); G.tokens[tok] = id; G.teams.push(newTeam(id, name, G.teams.length, false));
+    }
+    conns[tok] = c;
+    const t = G.teams.find(t=>t.id===id); t.online = true;
+    c.send({type:"welcome", teamId:id, name:t.name, input: G.inputs[id] || G.lastInputs[id] || null});
+    hostSave(); broadcast(); render(true);
+  } else if (m.type==="submit"){
+    const id = G.tokens[m.token]; if (!id || G.phase!=="input" || m.period!==G.period) return;
+    G.inputs[id] = cleanInput(m.input); hostSave(); broadcast(); render(true);
+    c.send({type:"ack", period:G.period});
+  }
+}
+function cleanInput(x){
+  const c = (v,lo,hi,d)=>{ v=+v; return isFinite(v)?Math.min(hi,Math.max(lo,v)):d; };
+  return { invest: Math.round(c(x.invest,0,400,100)/50)*50, price: Math.round(c(x.price,2000,8000,4000)/500)*500,
+           stadium: ["S","M","L"].includes(x.stadium)?x.stadium:"M", bid: Math.round(c(x.bid,0,99999,0)) };
+}
+function publicState(){
+  const {tokens, inputs, lastInputs, ...pub} = G;
+  return {...pub, submitted: Object.fromEntries(G.teams.map(t=>[t.id, !!inputs[t.id]]))};
+}
+function broadcast(){ const s = publicState(); for (const c of Object.values(conns)) try{ c.open && c.send({type:"state", state:s}); }catch(e){} }
+function hostAction(fn){ fn(); hostSave(); broadcast(); render(); }
+function addLocalTeam(){
+  const name = prompt("このPCで代理入力するチーム名（ネットにつながらないチーム用）", `チーム${G.teams.length+1}`);
+  if (!name) return;
+  if (G.teams.some(t=>t.name===name.trim())) return alert("同じ名前のチームがあります");
+  hostAction(()=>G.teams.push(newTeam(rid(), name.trim().slice(0,16), G.teams.length, true)));
+}
+function removeTeam(id){
+  if (!confirm("このチームを外しますか？")) return;
+  hostAction(()=>{ G.teams = G.teams.filter(t=>t.id!==id); G.teams.forEach((t,k)=>t.color=COLORS[k%COLORS.length]);
+    for (const [tok,v] of Object.entries(G.tokens)) if (v===id){ try{ conns[tok]?.send({type:"error",msg:"GMによってゲームから外されました"}); }catch(e){} delete G.tokens[tok]; delete conns[tok]; } });
+}
+function hostStart(){ hostAction(()=>{ G.phase="input"; G.period=1; }); }
+function hostPlay(){
+  const missing = G.teams.filter(t=>!G.inputs[t.id]).map(t=>t.name);
+  if (missing.length && !confirm(`未提出：${missing.join("、")}\n未提出チームは前期と同じ内容（スター契約金は0）で進めます。よろしいですか？`)) return;
+  hostAction(()=>playPeriod(G));
+}
+function hostNext(){ hostAction(()=>{ G.period++; G.phase="input"; }); scrollTo(0,0); }
+function hostFinal(){ hostAction(()=>{ G.final=true; G.phase="final"; }); }
+function hostEnd(){
+  if (!confirm("このゲームを終了して最初の画面に戻りますか？（進行中のデータは消えます）")) return;
+  localStorage.removeItem("stwars-host"); location.href = location.pathname + location.search.replace(/([?&])code=[^&]*/,"");
+}
+
+/* ---------- チーム ---------- */
+function joinGame(code, name){
+  code = code.trim().toUpperCase(); name = name.trim();
+  if (!code || !name){ $("joinmsg").innerHTML = `<div class="msg">参加コードとチーム名を入れてください</div>`; return; }
+  const saved = JSON.parse(localStorage.getItem("stwars-team")||"null");
+  const token = saved && saved.code===code ? saved.token : rid()+rid();
+  ME = {code, token, name, teamId:null};
+  localStorage.setItem("stwars-team", JSON.stringify(ME));
+  ROLE = "team"; render(); connectTeam();
+}
+let retryTimer = null;
+function connectTeam(){
+  clearTimeout(retryTimer);
+  if (!peer || peer.destroyed){
+    peer = new Peer(undefined, peerOpts());
+    peer.on("open", ()=>openConn());
+    peer.on("error", e=>{
+      if (e.type==="peer-unavailable"){ connected=false; setWho(); status(`参加コード「${ME.code}」のゲームが見つかりません。コードを確認するか、GMの画面が開いているか確認してください。（自動で再試行します）`); retryTimer=setTimeout(openConn, 4000); }
+      else { connected=false; setWho(); status("通信エラー。再接続しています…"); retryTimer=setTimeout(()=>{ try{peer.destroy();}catch(_){} peer=null; connectTeam(); }, 4000); }
+    });
+    peer.on("disconnected", ()=>{ try{ peer.reconnect(); }catch(e){} });
+  } else openConn();
+}
+function openConn(){
+  clearTimeout(retryTimer);
+  if (conn) try{ conn.close(); }catch(e){}
+  conn = peer.connect(PEER_PREFIX+ME.code, {reliable:true});
+  conn.on("open", ()=>{ conn.send({type:"join", token:ME.token, name:ME.name}); });
+  conn.on("data", teamOnMsg);
+  conn.on("close", ()=>{ connected=false; setWho(); status("GMとの接続が切れました。再接続しています…"); retryTimer=setTimeout(openConn, 3000); });
+}
+function status(html){ const s=$("tstatus"); if (s) s.innerHTML = html ? `<div class="msg">${html}</div>` : ""; }
+function teamOnMsg(m){
+  if (m.type==="welcome"){ ME.teamId=m.teamId; ME.name=m.name; localStorage.setItem("stwars-team", JSON.stringify(ME)); connected=true; setWho(); if (m.input) myInput={...myInput,...m.input,bid:m.input.bid||0}; status(""); }
+  else if (m.type==="state"){ const prev = G; G = m.state; connected=true; setWho();
+    if (prev && prev.period!==G.period) myInput.bid = 0;
+    render(); }
+  else if (m.type==="error"){ status(esc(m.msg)); if (!ME.teamId){ localStorage.removeItem("stwars-team"); } }
+  else if (m.type==="ack"){ const b=$("submitted"); if (b) b.innerHTML = `<span class="ok">✅ 第${m.period}期の内容を提出しました（試合開始までは何度でも修正できます）</span>`; }
+}
+function submitMine(){
+  if (!conn || !conn.open) return status("GMにつながっていません。少し待ってからもう一度押してください。");
+  conn.send({type:"submit", token:ME.token, period:G.period, input:myInput});
+}
+function leaveTeam(){ if (confirm("参加をやめて最初の画面に戻りますか？")){ localStorage.removeItem("stwars-team"); location.href = location.pathname; } }
+
+/* ===================== 描画 ===================== */
+function openRules(){ $("rules").classList.add("on"); }
+function render(light){
+  setWho();
+  const key = ROLE ? `${ROLE}|${G?G.phase:"-"}|${G?G.period:0}|${G?G.final:0}` : "start";
+  if (key===lastKey && G && (G.phase==="result"||G.phase==="final")) light = true;
+  const keepInputs = light || (ROLE==="team" && key===lastKey && G && G.phase==="input");
+  lastKey = key;
+  renderSteps();
+  const app = $("app");
+  if (!ROLE) return renderStart(app);
+  if (ROLE==="team" && !G) { app.innerHTML = `<div class="center panel"><h2>接続中…</h2><p>参加コード <b>${esc(ME.code)}</b> のゲームにつないでいます。</p><div id="tstatus"></div><button class="ghost" onclick="leaveTeam()">やめる</button></div>`; return; }
+  if (G.phase==="lobby") return ROLE==="host" ? renderHostLobby(app) : renderTeamLobby(app);
+  if (G.phase==="input") return ROLE==="host" ? renderHostInput(app) : (keepInputs && $("mycard") ? updateTeamStatus() : renderTeamInput(app));
+  if (G.phase==="result") return renderResult(app, light);
+  if (G.phase==="final") return renderFinal(app);
+}
+function renderSteps(){
+  if (!G || G.phase==="lobby" || !ROLE){ $("steps").innerHTML=""; return; }
+  $("steps").innerHTML = [1,2,3].map(n=>{
+    const cls = G.final ? "done" : (n<G.period || (n===G.period && G.phase==="result")) ? "done" : n===G.period ? "on" : "";
+    return `<span class="step ${cls}">第${n}期</span>`;
+  }).join("") + `<span class="step ${G.final?'on':''}">🏆 結果</span>`;
+}
+function renderStart(app){
+  const code = (QS.get("code")||"").toUpperCase();
+  const saved = JSON.parse(localStorage.getItem("stwars-team")||"null");
+  const host = JSON.parse(localStorage.getItem("stwars-host")||"null");
+  app.innerHTML = `<div class="center">
+    <div class="panel"><h2>🎮 チームとして参加</h2>
+      <p class="hint" style="font-size:14px">GMの画面に出ている<b>参加コード</b>と、自分たちの<b>チーム名</b>を入れてください。</p>
+      <input class="txt" id="jcode" placeholder="参加コード（例：K7MPQ）" value="${esc(code || (saved?.code||""))}" style="text-transform:uppercase;letter-spacing:.15em;margin-bottom:10px">
+      <input class="txt" id="jname" placeholder="チーム名（例：レッドファイア）" maxlength="16" value="${esc(saved?.name||"")}">
+      <button class="big sub" onclick="joinGame($('jcode').value,$('jname').value)">参加する</button>
+      <div id="joinmsg"></div></div>
+    ${code ? "" : `<div class="panel"><h2>🖥 GM（司会）としてゲームを作る</h2>
+      <p class="hint" style="font-size:14px">プロジェクターにつなぐPCで1回だけ押します。参加コードが表示されるので、各チームに伝えてください。</p>
+      <button class="big" onclick="startHost()">新しいゲームを作る</button>
+      ${host ? `<button class="ghost" style="display:block;margin:14px auto 0" onclick="startHost(JSON.parse(localStorage.getItem('stwars-host')))">前回のゲーム（コード ${esc(host.code)}・第${host.period}期）を再開</button>` : ""}</div>`}
+  </div>`;
+}
+function joinURL(){ return `${location.origin}${location.pathname}?code=${G.code}${QS.get("peerhost")?`&peerhost=${QS.get("peerhost")}&peerport=${QS.get("peerport")||9000}`:""}`; }
+function teamChips(showSubmit){
+  return `<div class="chips">${G.teams.map(t=>`<span class="chip ${showSubmit && G.submitted?.[t.id] ? 'ok':''}" style="--c:${t.color}" title="${t.online?'接続中':'未接続'}">
+    ${t.local?'🖥':`<span class="dot ${t.online?'on':''}"></span>`}${esc(t.name)}${showSubmit ? (G.submitted?.[t.id] ? ' ✅' : ' ⏳') : ''}
+    ${ROLE==="host" && G.phase==="lobby" ? `<span class="x" onclick="removeTeam('${t.id}')">✕</span>`:''}</span>`).join("")}</div>`;
+}
+function renderHostLobby(app){
+  G.submitted = {};
+  app.innerHTML = `<div class="panel" style="text-align:center">
+      <div style="font-size:20px;color:var(--muted)">参加コード</div>
+      <div class="code">${G.code}</div>
+      <div style="font-size:16px">各チームはこのページを開いて「チームとして参加」→ コードとチーム名を入力<br>
+      <span class="hint" style="font-size:14px">直接リンク：<b>${esc(joinURL())}</b></span></div>
+      <div style="margin-top:8px">${connected ? '<span class="ok">● 参加受付中</span>' : '<span class="neg">● 通信サーバーに接続中…</span>'}</div>
+    </div>
+    <div class="panel"><h2>参加チーム（${G.teams.length}）</h2>${G.teams.length?teamChips(false):'<span class="hint">まだ参加チームがありません</span>'}
+      <div style="margin-top:12px"><button class="ghost" onclick="addLocalTeam()">＋ このPCで代理入力するチームを追加</button></div></div>
+    <button class="big" ${G.teams.length<2?'disabled':''} onclick="hostStart()">▶ 全員そろったのでゲーム開始！</button>
+    <div style="text-align:center;margin-top:20px"><button class="ghost" onclick="hostEnd()">ゲームを終了</button></div>`;
+}
+function renderTeamLobby(app){
+  app.innerHTML = `<div class="center panel" style="text-align:center"><h2>✅ 参加しました！</h2>
+    <p style="font-size:20px">チーム名：<b>${esc(ME.name)}</b></p><p class="hint" style="font-size:15px">GMがゲームを開始するまで待ってください。その間に「ルール」を読んでおきましょう。</p>
+    <div style="margin-top:14px">${teamChips(false)}</div><div id="tstatus"></div>
+    <button class="ghost" style="margin-top:16px" onclick="leaveTeam()">参加をやめる</button></div>`;
+}
+function inputCardHTML(t, x, p, prefix){
+  const st = p===1 ? x.stadium : t.stadium;
+  const pv = preview(t.strength, x.invest);
+  return `<div class="field"><label>💪 強化費 <span class="val">${x.invest}</span></label>
+      <input type="range" min="0" max="400" step="50" value="${x.invest}" oninput="liveVal(this,'')" onchange="${prefix}('invest',this.value)">
+      <div class="hint">強さ予想 ${Math.round(t.strength)} → <b>${Math.round(pv)}</b>（年俸 ${sal(pv)>t.salary?`<span class="neg">${t.salary}→${sal(pv)}</span>`:t.salary}）</div></div>
+    <div class="field"><label>🎟 チケット代 <span class="val">${(+x.price).toLocaleString()}円</span></label>
+      <input type="range" min="2000" max="8000" step="500" value="${x.price}" oninput="liveVal(this,'円')" onchange="${prefix}('price',this.value)">
+      <div class="hint">安いほどお客さんが増える</div></div>
+    <div class="field"><label>🏟 スタジアム <span class="hint">${p>1?'（購入済み）':'（1期のみ選択）'}</span></label>
+      <div class="seg">${Object.entries(CFG.stadiums).map(([k,v])=>
+        `<button class="${st===k?'on':''}" ${p>1?'disabled':''} onclick="${prefix}('stadium','${k}')">${k}<span>${v.cap}千席／${v.cost}</span></button>`).join("")}</div></div>
+    <div class="field"><label>⭐ スター「${CFG.stars[p-1]}」契約金 <span class="hint">0＝見送り／最低${CFG.minBid}</span></label>
+      <input class="bid" type="number" min="0" step="10" value="${x.bid}" onchange="${prefix}('bid',this.value)">
+      <div class="hint">高いほどルーレットで当たりやすい。払うのは獲得できた時だけ。</div></div>`;
+}
+function liveVal(el,unit){ el.closest(".field").querySelector(".val").textContent = (+el.value).toLocaleString()+unit; }
+function myTeam(){ return G.teams.find(t=>t.id===ME.teamId); }
+function renderTeamInput(app){
+  const t = myTeam(); if (!t){ app.innerHTML = `<div class="center panel">チーム情報を待っています…<div id="tstatus"></div></div>`; return; }
+  const p = G.period;
+  app.innerHTML = `<div class="banner">⭐ 第${p}期のスター選手：<b>${CFG.stars[p-1]}</b>　契約金を提示すると🎡ルーレットで獲得チームが決定！ 獲得したら順位が何ランク動くかも🎡ルーレット！</div>
+    <div class="card mycard" id="mycard" style="--c:${t.color}">
+      <h3>${esc(t.name)}</h3>
+      <div class="sub">現金 ${yen(t.cash)}${t.loan?` ／ 借金 ${yen(t.loan)}`:""} ／ 累計利益 <b class="${t.cum<0?'neg':''}">${yen(t.cum)}</b>${t.stadium?` ／ スタジアム ${t.stadium}`:""}</div>
+      <div id="myfields">${inputCardHTML(t, myInput, p, "setMine")}</div>
+      <button class="big sub" style="width:100%" onclick="submitMine()">📨 この内容で提出</button>
+      <div id="submitted" style="text-align:center;margin-top:10px">${G.submitted?.[t.id]?'<span class="ok">✅ 提出済み（試合開始までは何度でも修正できます）</span>':''}</div>
+      <div id="tstatus"></div>
+    </div>
+    <div class="panel" style="margin-top:16px"><h2>みんなの提出状況</h2><div id="chips">${teamChips(true)}</div></div>`;
+}
+function updateTeamStatus(){ const c=$("chips"); if (c) c.innerHTML = teamChips(true); }
+function setMine(k,v){
+  myInput[k] = k==="stadium" ? v : Math.max(0,+v||0);
+  const t = myTeam(); $("myfields").innerHTML = inputCardHTML(t, myInput, G.period, "setMine");
+  const s=$("submitted"); if (s && G.submitted?.[t.id]) s.innerHTML = `<span class="neg">✏️ 変更あり。もう一度「提出」を押してください</span>`;
+}
+function renderHostInput(app){
+  const p = G.period, done = G.teams.filter(t=>G.inputs[t.id]).length;
+  const pubSub = Object.fromEntries(G.teams.map(t=>[t.id,!!G.inputs[t.id]])); G.submitted = pubSub;
+  const locals = G.teams.filter(t=>t.local);
+  app.innerHTML = `<div class="banner">⭐ 第${p}期のスター選手：<b>${CFG.stars[p-1]}</b>　各チームは自分のPCで4つの意思決定を入力して「提出」してください。</div>
+    <div class="panel"><h2>提出状況 ${done} / ${G.teams.length}　<span class="hint">参加コード ${G.code}</span></h2>${teamChips(true)}</div>
+    ${locals.length?`<div class="panel"><h2>🖥 代理入力チーム</h2><div class="grid">${locals.map(t=>{
+      const x = {...CFG.defaults, ...(G.lastInputs[t.id]||{}), bid:0, ...(G.inputs[t.id]||{})};
+      return `<div class="card" style="--c:${t.color}"><h3>${esc(t.name)}</h3><div class="sub">現金 ${yen(t.cash)} ／ 累計利益 ${yen(t.cum)}</div>
+        ${inputCardHTML(t, x, p, `setLocal.bind(null,'${t.id}')`)}</div>`;}).join("")}</div></div>`:""}
+    <button class="big" onclick="hostPlay()">⚽ 第${p}期 試合開始！</button>`;
+}
+function setLocal(id,k,v){
+  const x = {...CFG.defaults, ...(G.lastInputs[id]||{}), bid:0, ...(G.inputs[id]||{})};
+  x[k] = k==="stadium" ? v : +v;
+  G.inputs[id] = cleanInput(x); hostSave(); broadcast(); render();
+}
+
+/* ---------- ルーレット ---------- */
+function wheelHTML(id, w){
+  const tot = w.slices.reduce((a,s)=>a+s.w,0); let acc = 0;
+  const stops = [], labels = [];
+  w.slices.forEach(s=>{
+    const a0 = acc/tot*360, a1 = (acc+s.w)/tot*360; acc += s.w;
+    stops.push(`${s.color} ${a0}deg ${a1}deg`);
+    const mid = (a0+a1)/2, rad = (mid-90)*Math.PI/180, R = 95;
+    if (a1-a0 > 14) labels.push(`<div class="lb"><span style="left:${Math.cos(rad)*R}px;top:${Math.sin(rad)*R}px">${esc(s.label)}${s.sub?`<br><small>${s.sub}</small>`:""}</span></div>`);
+  });
+  return `<div class="wheelwrap"><div class="pointer"></div><div class="wheel" id="${id}" style="background:conic-gradient(${stops.join(",")})">${labels.join("")}</div></div>`;
+}
+function spinTo(id, w, dur){
+  const tot = w.slices.reduce((a,s)=>a+s.w,0);
+  let a0 = 0; for (let k=0;k<w.target;k++) a0 += w.slices[k].w/tot*360;
+  const ang = a0 + w.slices[w.target].w/tot*360*w.frac;
+  const el = $(id); if (!el) return;
+  el.style.transition = "none"; el.style.transform = "rotate(0deg)";
+  void el.offsetWidth;
+  el.style.transition = `transform ${dur}ms cubic-bezier(.12,.6,.1,1)`;
+  el.style.transform = `rotate(${360*6 - ang}deg)`;
+}
+function setFinalAngle(id, w){
+  const tot = w.slices.reduce((a,s)=>a+s.w,0);
+  let a0 = 0; for (let k=0;k<w.target;k++) a0 += w.slices[k].w/tot*360;
+  const el=$(id); if (el) el.style.transform = `rotate(${-(a0 + w.slices[w.target].w/tot*360*w.frac)}deg)`;
+}
+
+/* ---------- 結果 ---------- */
+function renderResult(app, light){
+  const h = G.history[G.history.length-1], T = G.teams, N = T.length;
+  const myId = ROLE==="team" ? ME.teamId : null;
+  const tname = id => { const t=T.find(t=>t.id===id); return t?`<b style="color:${t.color}">${esc(t.name)}</b>`:"?"; };
+  const byI = r => T[r.i] || {name:"?",color:"#fff"};
+  const sorted = [...h.res].sort((a,b)=>a.rank-b.rank);
+  const maxS = Math.max(...h.res.map(r=>r.strength));
+  const maxCap = Math.max(...h.res.map(r=>r.cap));
+  const medal = k => ["🥇","🥈","🥉"][k] || (k+1);
+  const animKey = `${G.code}-${h.period}`;
+  const play = !animated[animKey] && !light && !!h.wheel1;
+  const rows = [["チケット収入",r=>r.ticket],["順位賞金",r=>r.prize],["強化費",r=>-r.invest],["選手年俸（固定費）",r=>-r.salary],
+    ["スタジアム減価償却",r=>-r.dep],["減損損失",r=>-r.impair],["スター契約金",r=>-r.starPay],["支払利息",r=>-r.interest]];
+  const cell = (v,me) => `<td class="${v<-0.5?'neg':''} ${me?'me':''}">${Math.abs(v)<0.5?'-':yen(v)}</td>`;
+  const res1 = h.wheel1 ? (h.winnerId ? `🎉 ${tname(h.winnerId)} が獲得！（契約金 ${yen(h.pay)}）` : `😢 交渉決裂…今期は誰も獲得できず`) : "";
+  const wr = h.res.find(r=>r.star); const actual = wr ? wr.baseRank-wr.rank : 0;
+  const clampNote = h.wheel2 && actual!==h.shift ? `<div style="font-size:15px;color:var(--muted)">（${actual===0?(h.shift>0?"すでに1位なので":"すでに最下位なので")+"順位は変わらず":`端まで来たので実際は${actual>0?"↑"+actual:"↓"+(-actual)}ランク`}）</div>` : "";
+  const res2 = h.wheel2 ? (h.shift>0 ? `<span class="pos">🔥 大活躍！順位が ${h.shift}ランク アップ</span>` : h.shift<0 ? `<span class="neg">💥 チームと不和…順位が ${-h.shift}ランク ダウン</span>` : `🙂 順位は変わらず`) + clampNote : "";
+  if (light && $("resultroot")) return; // 結果画面は接続状態の更新では描き直さない
+  app.innerHTML = `<div id="resultroot">
+  <div class="panel"><h2>⭐ スター選手「${esc(h.star)}」争奪ルーレット</h2>
+    ${h.wheel1 ? `<div class="wheels">
+      <div class="wbox"><h3>① 獲得チームは？</h3>${wheelHTML("wh1",h.wheel1)}<div class="wres" id="wr1">${play?"":res1}</div></div>
+      ${h.wheel2 ? `<div class="wbox" id="wb2" style="${play?'visibility:hidden':''}"><h3>② 順位はどうなる？</h3>${wheelHTML("wh2",h.wheel2)}<div class="wres" id="wr2">${play?"":res2}</div></div>`:""}
+    </div>` : `<div style="font-size:20px;text-align:center">契約金を提示したチームがなかったため、今期のスターは見送り。</div>`}
+  </div>
+  <div id="after" class="veil ${play?'':'show'}">
+  <div class="row2">
+    <div class="panel"><h2>🏆 第${h.period}期 順位</h2>
+      ${sorted.map((r,k)=>`<div class="rank ${r.id===myId?'me':''}">
+        <div class="no">${medal(k)}</div><div class="nm" style="color:${byI(r).color}">${esc(byI(r).name)}</div>
+        <div class="bar"><i style="width:${r.strength/maxS*100}%;background:${byI(r).color}"></i><em>強さ ${Math.round(r.strength)}</em></div>
+        <div class="mv">${r.star?`⭐${r.rank<r.baseRank?`<span class="pos">↑${r.baseRank-r.rank}</span>`:r.rank>r.baseRank?`<span class="neg">↓${r.rank-r.baseRank}</span>`:'±0'}`:''}</div>
+        <div class="prize">賞金 ${r.prize}</div></div>`).join("")}
+    </div>
+    <div class="panel"><h2>👥 観客数（千人）</h2>
+      ${h.res.map(r=>`<div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
+        <div style="width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:${byI(r).color};font-weight:bold">${r.id===myId?'👉':''}${esc(byI(r).name)}</div>
+        <div class="bar"><i style="width:${r.att/maxCap*100}%;background:${byI(r).color}"></i><em>${yen(r.att)} / ${r.cap}席（${(r.util*100).toFixed(0)}%）・${r.price.toLocaleString()}円</em></div></div>`).join("")}
+    </div>
+  </div>
+  <div class="panel"><h2>💴 第${h.period}期 損益（百万円）</h2><div class="tblwrap">
+    <table><tr><th></th>${h.res.map(r=>`<th class="${r.id===myId?'me':''}" style="color:${byI(r).color};font-weight:bold;font-size:15px">${esc(byI(r).name)}</th>`).join("")}</tr>
+    ${rows.map(([lab,f])=>`<tr><td>${lab}</td>${h.res.map(r=>cell(f(r), r.id===myId)).join("")}</tr>`).join("")}
+    <tr class="total"><td>当期利益</td>${h.res.map(r=>`<td class="${r.profit<0?'neg':'pos'} ${r.id===myId?'me':''}">${yen(r.profit)}</td>`).join("")}</tr>
+    <tr class="total"><td>累計利益</td>${h.res.map(r=>`<td class="${r.cum<0?'neg':''} ${r.id===myId?'me':''}">${yen(r.cum)}</td>`).join("")}</tr>
+    <tr><td>期末の現金 ／ 借金</td>${h.res.map(r=>`<td class="${r.id===myId?'me':''}">${yen(r.cash)}${r.loan>0.5?` ／ <span class="neg">${yen(r.loan)}</span>`:''}</td>`).join("")}</tr>
+    </table></div></div>
+  ${h.notes.length?`<div class="panel"><h2>📘 今期の会計ポイント</h2><ul class="notes">${h.notes.map(n=>`<li>${n}</li>`).join("")}</ul></div>`:""}
+  ${ROLE==="host" ? (G.period<CFG.periods ? `<button class="big" onclick="hostNext()">▶ 第${G.period+1}期へ進む</button>` : `<button class="big" onclick="hostFinal()">🏆 優勝チームを発表！</button>`)
+    : `<p style="text-align:center;color:var(--muted);font-size:17px">${G.period<CFG.periods?"GMが次の期に進めるまで待ってください":"GMの優勝発表を待ってください…🥁"}</p>`}
+  </div></div>`;
+  if (h.wheel1){
+    if (play){
+      animated[animKey] = true;
+      requestAnimationFrame(()=>{
+        spinTo("wh1", h.wheel1, 5000);
+        setTimeout(()=>{ $("wr1").innerHTML = res1;
+          if (h.wheel2){ $("wb2").style.visibility="visible"; setTimeout(()=>{ spinTo("wh2", h.wheel2, 4500);
+              setTimeout(()=>{ $("wr2").innerHTML = res2; setTimeout(()=>$("after").classList.add("show"), 1200); }, 4600); }, 700); }
+          else setTimeout(()=>$("after").classList.add("show"), 1500);
+        }, 5100);
+      });
+    } else { setFinalAngle("wh1", h.wheel1); if (h.wheel2) setFinalAngle("wh2", h.wheel2); }
+  }
+}
+
+/* ---------- 最終結果 ---------- */
+function renderFinal(app){
+  if ($("finalroot")) return;
+  const T = G.teams;
+  const acquired = T.filter(t=>t.lastStreak>=CFG.periods).map(t=>t.id);
+  const order = [...T].sort((a,b)=> (acquired.includes(a.id)-acquired.includes(b.id)) || (b.cum-a.cum));
+  const champ = order[0];
+  const myId = ROLE==="team" ? ME.teamId : null;
+  app.innerHTML = `<div class="panel final" id="finalroot"><div class="drum" id="drum">🥁 優勝は……</div><div id="reveal" style="display:none">
+    <div style="font-size:22px;color:var(--muted)">3シーズン累計利益 No.1</div>
+    <div class="champ" style="color:${champ.color}">🏆 ${esc(champ.name)} 🏆</div>
+    <div style="font-size:26px">累計利益 <b>${yen(champ.cum)}</b> 百万円</div>
+    ${myId ? `<div style="font-size:20px;margin-top:8px">あなたのチームは <b>${acquired.includes(myId)?'失格（外資に買収）':(order.findIndex(t=>t.id===myId)+1)+'位'}</b></div>`:""}
+    <div class="tblwrap"><table style="max-width:820px;margin:22px auto 0;font-size:18px">
+      <tr><th>順位</th><th style="text-align:left">チーム</th><th>累計利益</th><th>期末現金</th><th>借金</th><th>スタジアム</th></tr>
+      ${order.map((t,k)=>`<tr><td class="${t.id===myId?'me':''}">${acquired.includes(t.id)?'失格':(k+1)+'位'}</td><td class="${t.id===myId?'me':''}" style="text-align:left;color:${t.color};font-weight:bold">${esc(t.name)}</td>
+        <td class="${t.cum<0?'neg':''} ${t.id===myId?'me':''}">${yen(t.cum)}</td><td class="${t.id===myId?'me':''}">${yen(t.cash)}</td><td class="${t.id===myId?'me':''}">${t.loan>0.5?yen(t.loan):'-'}</td><td class="${t.id===myId?'me':''}">${t.stadium}</td></tr>`).join("")}
+    </table></div>
+    <div class="reveal">🕵️ <b>隠しルール公開</b>：3期連続で最下位のチームは<b>外資ファンドに買収</b>され、順位の対象外になります。<br>
+      ${acquired.length ? `今回は <b>${acquired.map(id=>esc(T.find(t=>t.id===id).name)).join("・")}</b> が買収されました…！` : "今回は該当チームなし。全チーム生き残りました！"}</div>
+    ${ROLE==="host"?`<button class="ghost" style="margin-top:18px" onclick="hostEnd()">ゲームを終了して最初の画面へ</button>`:""}
+  </div></div>`;
+  setTimeout(()=>{ $("drum").style.display="none"; $("reveal").style.display="block"; confetti(); }, 2500);
+}
+function confetti(){
+  for (let k=0;k<120;k++){
+    const d = document.createElement("div"); d.className="confetti";
+    d.style.left = Math.random()*100+"vw"; d.style.background = COLORS[k%COLORS.length];
+    d.style.animationDuration = (2+Math.random()*3)+"s"; d.style.animationDelay = Math.random()*1.5+"s";
+    document.body.appendChild(d); setTimeout(()=>d.remove(), 6000);
+  }
+}
+
+/* ===================== 起動 ===================== */
+(function boot(){
+  if (typeof Peer === "undefined"){ $("app").innerHTML = `<div class="center panel"><h2>通信ライブラリを読み込めませんでした</h2><p>vendor/peerjs.min.js が見つかりません。</p></div>`; return; }
+  const saved = JSON.parse(localStorage.getItem("stwars-team")||"null");
+  const code = (QS.get("code")||"").toUpperCase();
+  if (saved && saved.token && (!code || code===saved.code)){ ME = saved; ROLE="team"; render(); connectTeam(); return; }
+  render(); if (!code) openRules();
+})();
+</script>
+</body>
+</html>

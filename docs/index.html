@@ -145,6 +145,7 @@ const CFG = {
   stars: ["エースストライカー","天才司令塔","スーパールーキー"],
   defaults: { invest:100, price:4000, stadium:"M", bid:0 },
 };
+const TEAM_NAMES = ["レッドファイア","ブルーウェーブ","グリーンフォレスト","イエローサンダー","パープルナイツ","オレンジタイガース","エメラルドドルフィンズ","ピンクフラミンゴス","ライムホーネッツ","スカイイーグルス","ラベンダーユニコーンズ","ピーチベアーズ"];
 const COLORS = ["#ff6b6b","#4dabf7","#3ddc84","#ffc83d","#c084fc","#ff9f43","#20c997","#f783ac","#a9e34b","#74c0fc","#e599f7","#ffd8a8"];
 const PEER_PREFIX = "stadiumwars26-";
 const yen = v => Math.round(v).toLocaleString();
@@ -163,8 +164,16 @@ function peerOpts(){
 }
 
 /* ===================== 共通：ゲーム計算（GMのPCだけで実行） ===================== */
-function newTeam(id, name, idx, local){
-  return { id, name, color: COLORS[idx % COLORS.length], local: !!local, online: !!local,
+// チーム名と色は参加順に自動で割り当て（抜けたチームの名前は次の参加チームが使う）
+function autoSlot(){
+  for (let k=0;;k++){
+    const name = k<TEAM_NAMES.length ? TEAM_NAMES[k] : `チーム${k+1}`;
+    if (!G.teams.some(t=>t.name===name)) return {name, color: COLORS[k % COLORS.length]};
+  }
+}
+function newTeam(id, local){
+  const {name, color} = autoSlot();
+  return { id, name, color, local: !!local, online: !!local,
     stadium:null, strength:CFG.s0, salary:sal(CFG.s0), cash:CFG.cash0, loan:0, book:0, cum:0, lastStreak:0 };
 }
 function pickWeighted(items, wkey){
@@ -297,9 +306,7 @@ function hostOnMsg(c, m){
     let id = G.tokens[tok];
     if (!id){
       if (G.phase!=="lobby") { c.send({type:"error", msg:"ゲームはすでに始まっています。GMに相談してください。"}); return; }
-      const name = String(m.name||"").trim().slice(0,16) || `チーム${G.teams.length+1}`;
-      if (G.teams.some(t=>t.name===name)) { c.send({type:"error", msg:`「${name}」はすでに使われています。別のチーム名にしてください。`}); return; }
-      id = rid(); G.tokens[tok] = id; G.teams.push(newTeam(id, name, G.teams.length, false));
+      id = rid(); G.tokens[tok] = id; G.teams.push(newTeam(id, false));
     }
     conns[tok] = c;
     const t = G.teams.find(t=>t.id===id); t.online = true;
@@ -323,14 +330,11 @@ function publicState(){
 function broadcast(){ const s = publicState(); for (const c of Object.values(conns)) try{ c.open && c.send({type:"state", state:s}); }catch(e){} }
 function hostAction(fn){ fn(); hostSave(); broadcast(); render(); }
 function addLocalTeam(){
-  const name = prompt("このPCで代理入力するチーム名（ネットにつながらないチーム用）", `チーム${G.teams.length+1}`);
-  if (!name) return;
-  if (G.teams.some(t=>t.name===name.trim())) return alert("同じ名前のチームがあります");
-  hostAction(()=>G.teams.push(newTeam(rid(), name.trim().slice(0,16), G.teams.length, true)));
+  hostAction(()=>G.teams.push(newTeam(rid(), true)));
 }
 function removeTeam(id){
   if (!confirm("このチームを外しますか？")) return;
-  hostAction(()=>{ G.teams = G.teams.filter(t=>t.id!==id); G.teams.forEach((t,k)=>t.color=COLORS[k%COLORS.length]);
+  hostAction(()=>{ G.teams = G.teams.filter(t=>t.id!==id);
     for (const [tok,v] of Object.entries(G.tokens)) if (v===id){ try{ conns[tok]?.send({type:"error",msg:"GMによってゲームから外されました"}); }catch(e){} delete G.tokens[tok]; delete conns[tok]; } });
 }
 function hostStart(){ hostAction(()=>{ G.phase="input"; G.period=1; }); }
@@ -347,9 +351,9 @@ function hostEnd(){
 }
 
 /* ---------- チーム ---------- */
-function joinGame(code, name){
-  code = code.replace(/\D/g,""); name = name.trim();
-  if (!code || !name){ $("joinmsg").innerHTML = `<div class="msg">参加コードとチーム名を入れてください</div>`; return; }
+function joinGame(code){
+  code = code.replace(/\D/g,""); const name = "";
+  if (!code){ $("joinmsg").innerHTML = `<div class="msg">参加コードを入れてください</div>`; return; }
   const saved = JSON.parse(localStorage.getItem("stwars-team")||"null");
   const token = saved && saved.code===code ? saved.token : rid()+rid();
   ME = {code, token, name, teamId:null};
@@ -422,10 +426,9 @@ function renderStart(app){
   const host = JSON.parse(localStorage.getItem("stwars-host")||"null");
   app.innerHTML = `<div class="center">
     <div class="panel"><h2>🎮 チームとして参加</h2>
-      <p class="hint" style="font-size:14px">GMの画面に出ている<b>参加コード</b>と、自分たちの<b>チーム名</b>を入れてください。</p>
+      <p class="hint" style="font-size:14px">GMの画面に出ている<b>参加コード</b>を入れてください。チーム名は自動で決まります。</p>
       <input class="txt" id="jcode" placeholder="参加コード（6けたの数字）" inputmode="numeric" value="${esc(code || (saved?.code||""))}" oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,6)" style="letter-spacing:.2em;margin-bottom:10px">
-      <input class="txt" id="jname" placeholder="チーム名（例：レッドファイア）" maxlength="16" value="${esc(saved?.name||"")}">
-      <button class="big sub" onclick="joinGame($('jcode').value,$('jname').value)">参加する</button>
+      <button class="big sub" onclick="joinGame($('jcode').value)">参加する</button>
       <div id="joinmsg"></div></div>
     ${code ? "" : `<div class="panel"><h2>🖥 GM（司会）としてゲームを作る</h2>
       <p class="hint" style="font-size:14px">プロジェクターにつなぐPCで1回だけ押します。参加コードが表示されるので、各チームに伝えてください。</p>
@@ -455,7 +458,7 @@ function renderHostLobby(app){
 }
 function renderTeamLobby(app){
   app.innerHTML = `<div class="center panel" style="text-align:center"><h2>✅ 参加しました！</h2>
-    <p style="font-size:20px">チーム名：<b>${esc(ME.name)}</b></p><p class="hint" style="font-size:15px">GMがゲームを開始するまで待ってください。その間に「ルール」を読んでおきましょう。</p>
+    <p style="font-size:18px;margin-bottom:0">あなたのチーム名は</p><p style="font-size:40px;font-weight:900;margin:6px 0 16px;color:${myTeam()?.color||'var(--text)'}">${esc(ME.name)}</p><p class="hint" style="font-size:15px">GMがゲームを開始するまで待ってください。その間に「ルール」を読んでおきましょう。</p>
     <div style="margin-top:14px">${teamChips(false)}</div><div id="tstatus"></div>
     <button class="ghost" style="margin-top:16px" onclick="leaveTeam()">参加をやめる</button></div>`;
 }

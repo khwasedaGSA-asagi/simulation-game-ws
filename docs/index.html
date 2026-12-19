@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>スタジアム・ウォーズ ― スポーツチーム経営ゲーム</title>
 <script src="vendor/peerjs.min.js"></script>
+<script src="vendor/qrcode.js"></script>
 <style>
   :root{--bg:#0b1f3a;--panel:#13294b;--panel2:#1b3560;--line:#2c4a7a;--text:#f2f5fa;--muted:#9fb3d1;--accent:#ffc83d;--good:#3ddc84;--bad:#ff6b6b}
   *{box-sizing:border-box}
@@ -99,6 +100,12 @@
   .reveal{margin-top:18px;background:#3a0f14;border:1px solid #803040;border-radius:14px;padding:14px;font-size:18px}
   .msg{padding:10px 14px;border-radius:10px;background:#3a0f14;border:1px solid #803040;margin-top:12px}
   .ok{color:var(--good)}
+  .joinbox{display:flex;gap:28px;align-items:center;justify-content:center;flex-wrap:wrap}
+  .joininfo{text-align:center;flex:1;min-width:320px}
+  .linkrow{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
+  .linkrow a{color:#9ad0ff;font-size:16px;word-break:break-all;background:#0e2140;padding:8px 12px;border-radius:8px;border:1px solid var(--line)}
+  .qr{background:#fff;border-radius:14px;padding:14px;text-align:center}
+  .qr svg{width:260px;height:260px;display:block}
 </style>
 </head>
 <body>
@@ -444,17 +451,33 @@ function teamChips(showSubmit){
 }
 function renderHostLobby(app){
   G.submitted = {};
-  app.innerHTML = `<div class="panel" style="text-align:center">
-      <div style="font-size:20px;color:var(--muted)">参加コード</div>
-      <div class="code">${G.code}</div>
-      <div style="font-size:16px">各チームはこのページを開いて「チームとして参加」→ コードとチーム名を入力<br>
-      <span class="hint" style="font-size:14px">直接リンク：<b>${esc(joinURL())}</b></span></div>
-      <div style="margin-top:8px">${connected ? '<span class="ok">● 参加受付中</span>' : '<span class="neg">● 通信サーバーに接続中…</span>'}</div>
+  const url = joinURL();
+  app.innerHTML = `<div class="panel joinbox">
+      <div class="joininfo">
+        <div style="font-size:20px;color:var(--muted)">参加コード</div>
+        <div class="code">${G.code}</div>
+        <div style="font-size:17px;margin-bottom:12px">📱 QRコードを読み取る ／ 🔗 下のリンクを開く ／ ⌨️ このページで「チームとして参加」→ コードを入力</div>
+        <div class="linkrow"><a href="${esc(url)}" target="_blank" rel="noopener" id="joinlink">${esc(url)}</a>
+          <button class="ghost" onclick="copyLink()" id="copybtn">📋 コピー</button></div>
+        <div style="margin-top:12px">${connected ? '<span class="ok">● 参加受付中</span>' : '<span class="neg">● 通信サーバーに接続中…</span>'}</div>
+      </div>
+      <div class="qr">${qrSVG(url)}<div style="color:#333;font-size:14px;font-weight:bold;margin-top:4px">スマホ・PCで読み取って参加</div></div>
     </div>
     <div class="panel"><h2>参加チーム（${G.teams.length}）</h2>${G.teams.length?teamChips(false):'<span class="hint">まだ参加チームがありません</span>'}
       <div style="margin-top:12px"><button class="ghost" onclick="addLocalTeam()">＋ このPCで代理入力するチームを追加</button></div></div>
     <button class="big" ${G.teams.length<2?'disabled':''} onclick="hostStart()">▶ 全員そろったのでゲーム開始！</button>
     <div style="text-align:center;margin-top:20px"><button class="ghost" onclick="hostEnd()">ゲームを終了</button></div>`;
+}
+function qrSVG(text){
+  if (typeof qrcode === "undefined") return '<div style="color:#333">QRコードを表示できません</div>';
+  const q = qrcode(0, "M"); q.addData(text); q.make();
+  return q.createSvgTag(8, 2);
+}
+function copyLink(){
+  const url = joinURL(), b = $("copybtn");
+  const done = () => { if (b){ b.textContent = "✅ コピーしました"; setTimeout(()=>{ if ($("copybtn")) $("copybtn").textContent="📋 コピー"; }, 2000); } };
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(url).then(done, ()=>prompt("このリンクをコピーしてください", url));
+  else prompt("このリンクをコピーしてください", url);
 }
 function renderTeamLobby(app){
   app.innerHTML = `<div class="center panel" style="text-align:center"><h2>✅ 参加しました！</h2>

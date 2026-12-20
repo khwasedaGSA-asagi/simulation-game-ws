@@ -122,7 +122,7 @@
 </head>
 <body>
 <header>
-  <h1>⚽ スタジアム・ウォーズ<small>チーム対戦・3シーズン制 ／ 一番儲けたチームが優勝</small></h1>
+  <h1>⚽ スタジアム・ウォーズ<small>チーム対戦・3シーズン制 ／ 累計利益が一番多いチームが優勝</small></h1>
   <div class="steps" id="steps"></div>
   <span class="who" id="who"></span>
   <button class="ghost" onclick="openRules()">ルール</button>
@@ -131,18 +131,20 @@
 
 <div class="modal" id="rules" onclick="if(event.target===this)this.classList.remove('on')">
   <div class="box">
-    <h2 style="margin-top:0">📖 30秒ルール</h2>
+    <h2 style="margin-top:0">📖 ルール詳細</h2>
     <ol>
       <li><b>目的</b>：3シーズン終了時の<b>累計利益</b>が一番多いチームが優勝。</li>
-      <li><b>決めるのは4つだけ</b>：💪強化費 ／ 🎟チケット代 ／ 🏟スタジアム（毎期変更OK） ／ ⭐スター契約金。＋第1期だけ 🧩オプション を買うかどうか。</li>
-      <li><b>強化費</b>をかけるほど強くなる：<b>強さ＝前期の強さ×0.5＋5×√強化費</b>（±5の運あり）。例：強化費100で＋50、400で＋100。<b>上位</b>ほど賞金が多い（1位300 → 最下位0）。</li>
+      <li><b>シーズン開始時に決めるのは5つ</b>：💪強化費 ／ 🎟チケット代 ／ 🏟スタジアムの大きさ（毎期変更OK） ／ ⭐スター契約金 ／ 🧩借入枠拡大オプション（第1期のみ）。</li>
+      <li><b>強化費</b>をかけるほど強くなる：<b>強さ＝前期の強さ×0.5＋5×√強化費</b>。例：強化費100で＋50、400で＋100。強さの順に順位が決まる（同じ強さなら抽選）。</li>
+      <li><b>順位賞金</b>：上位ほど多い。5チームの場合 <b>1位 300 ／ 2位 230 ／ 3位 150 ／ 4位 80 ／ 5位 0</b>（チーム数が変わると、1位300から最下位0まで均等に割り振り）。</li>
       <li><b>選手年俸（固定費）</b>は強さで決まり、<b>一度上がると下がらない</b>：<br>
         <span class="hint" style="font-size:15px">強さ〜109：200 ／ 110〜129：260 ／ 130〜149：340 ／ 150〜169：430 ／ 170〜：520</span></li>
-      <li><b>お客さん</b>はリーグ全体で <b>チーム数×200千人</b>。これを「チームの強さ」と「チケットの安さ」で全チームが奪い合う（強さが2倍で約2.8倍、チケット代が半額で4倍集まる）。ただし<b>スタジアムの席数</b>より多くは入れない。入力画面に<b>観客・利益の見込み</b>が出るので参考に！</li>
-      <li><b>スタジアム</b>は毎期選べる。代金は残りの期間に分けて費用になる（<b>減価償却</b>）。ガラガラ（稼働率50%未満）だと価値が下がり<b>減損</b>で大損。途中で変えると古いスタジアムは<b>半値で売却</b>し、差額は<b>売却損</b>。</li>
-      <li><b>スター選手</b>は毎期1人。<b>一番高い契約金</b>を出したチームが獲得（同額なら抽選）し、その金額を払う。獲得したら<b>ルーレット</b>で順位が何ランク上がるか下がるかが決まる！</li>
-      <li><b>🧩 リアルオプション</b>：第1期だけ、<b>100</b>払って「2期目以降の借入枠を500→1000に増やす権利」を買える。将来の“選択肢”にいくら払う価値があるか考えよう。</li>
-      <li><b>使えるお金</b>＝手元の現金（最初は1,000）＋借入枠（最大500、利息10%）。強化費・スター契約金・スタジアム購入の合計はこの範囲まで。試合の収入で払いきれない分は自動で借金になる。</li>
+      <li><b>お客さん</b>はリーグ全体で <b>チーム数×200千人</b>。これを全チームで奪い合い、<b>チームが強く、チケット代が安いほど集客力が高まる</b>。ただし<b>スタジアムの席数</b>より多くは入れない。第2期からは入力画面に<b>観客・利益の見込み（他チームが前期と同じ状況だった場合の試算）</b>が出るので参考に！</li>
+      <li><b>スタジアム</b>は毎期選べる。代金は残りの期間に分けて費用になる（<b>減価償却</b>）。ガラガラ（稼働率50%未満）だと価値が下がり<b>減損</b>で大損。途中で変えると古いスタジアムは<b>前期末の簿価（購入価格から減価償却・減損を引いた残り）の半値で売却</b>し、残り半分は<b>売却損</b>。新しいスタジアムの価格は残り期間分（例：第2期にMなら 600×2/3＝400）。</li>
+      <li><b>スター選手</b>は毎期1人。<b>一番高い契約金</b>を出したチームが獲得（同額なら抽選）し、その金額を払う。獲得したら<b>ルーレット</b>で順位が動く：<br>
+        <span style="font-size:15px" id="rouletteRule"></span></li>
+      <li><b>🧩 借入枠拡大オプション（リアルオプション）</b>：第1期だけ、<b>100</b>払って「2期目以降の借入枠を500→<b>2,500（5倍）</b>に増やす権利」を買える。増やした分（500を超えて借りた分）の利息は<b>11%</b>。使わなくても代金は戻らない。将来の“選択肢”にいくら払う価値があるか考えよう。</li>
+      <li><b>使えるお金</b>＝手元の現金（最初は<b>2,000</b>）＋借入枠（最大500、利息10%）。強化費・スター契約金・スタジアム購入・オプションの合計はこの範囲まで。試合の収入で払いきれない分は自動で借金になる。</li>
     </ol>
     <button class="big" style="font-size:18px;padding:10px 30px" onclick="document.getElementById('rules').classList.remove('on')">わかった！</button>
   </div>
@@ -154,7 +156,7 @@ const CFG = {
   periods: 3,
   marketPerTeam: 200,    // 観客市場（千人）＝チーム数×この値
   basePrice: 4000,
-  cash0: 1000, s0: 100, keep: 0.5, coef: 5,
+  cash0: 2000, s0: 100, keep: 0.5, coef: 5,
   priceElas: 2, strElas: 1.5,
   stadiums: { S:{cap:150,cost:300}, M:{cap:250,cost:600}, L:{cap:400,cost:1050} },
   prizeTop: 300,         // 1位の賞金。最下位0まで直線的に減る
@@ -162,9 +164,9 @@ const CFG = {
   investMax: 600,        // 強化費の上限
   minBid: 50,
   loanLimit: 500,        // 借入枠：各期に使えるお金＝期首の現金＋(借入枠−借金残高)
-  optCost: 100, optLimit: 1000,  // リアルオプション：第1期だけ買える。2期以降の借入枠 500→1000
-  rankRoulette: [ {d:3,p:.10},{d:2,p:.20},{d:1,p:.25},{d:0,p:.15},{d:-1,p:.20},{d:-2,p:.10} ],
-  interest: 0.10, impairTh: 0.5, impairRate: 0.5, luck: 5,
+  optCost: 100, optLimit: 2500, optRate: 0.11,  // リアルオプション：第1期だけ買える。2期以降の借入枠 500→2500（増やした分の利率11%）
+  rankRoulette: [ {d:3,p:.15},{d:2,p:.25},{d:1,p:.30},{d:0,p:.10},{d:-1,p:.15},{d:-2,p:.05} ],
+  interest: 0.10, impairTh: 0.5, impairRate: 0.5,
   saleRate: 0.5,         // スタジアムを変えたとき、古いスタジアムを簿価のこの割合で売却
   stars: ["エースストライカー","天才司令塔","スーパールーキー"],
   defaults: { invest:100, price:4000, stadium:"M", bid:0, opt:false },
@@ -179,6 +181,8 @@ const preview = (prev, inv) => prev*CFG.keep + CFG.coef*Math.sqrt(inv);
 const stadiumPrice = (k, p) => CFG.stadiums[k].cost*(CFG.periods-p+1)/CFG.periods; // 残り期間分の価格
 const limitOf = t => t.option ? CFG.optLimit : CFG.loanLimit;   // 借入枠（オプションを買ったチームは2期目から拡大）
 const budgetOf = t => Math.max(0, t.cash) + Math.max(0, limitOf(t) - t.loan);   // 今期使えるお金
+// 利息：借入枠500までは10%、オプションで増やした分（500超）は11%
+const interestOf = t => Math.min(t.loan, CFG.loanLimit)*CFG.interest + Math.max(0, t.loan-CFG.loanLimit)*(t.option ? CFG.optRate : CFG.interest);
 const optOf = (x, p) => p===1 && !!x.opt ? CFG.optCost : 0;
 const stadiumOutlay = (t, st, p) => p===1 ? CFG.stadiums[st].cost : st===t.stadium ? 0 : stadiumPrice(st, p) - t.book*CFG.saleRate;
 const spendOf = (t, x, p) => (+x.invest||0) + (+x.bid||0) + optOf(x, p) + stadiumOutlay(t, x.stadium||t.stadium||"M", p);  // 今期使う予定のお金
@@ -252,13 +256,12 @@ function playPeriod(G){
       changedFrom = t.stadium; saleCash = t.book*CFG.saleRate; saleLoss = t.book - saleCash;
       t.stadium = x.stadium; t.book = stadiumPrice(x.stadium, p); purchase = t.book;
     }
-    const luck = Math.round((Math.random()*2-1)*CFG.luck);
-    const strength = Math.max(10, preview(t.strength, +x.invest) + luck);
+    const strength = Math.max(10, preview(t.strength, +x.invest));
     const optPay = optOf(x, p); if (optPay) t.option = true;
-    return { id:t.id, i, optPay, invest:+x.invest, price:+x.price, strength, starPay: i===winner?pay:0, purchase, saleCash, saleLoss, changedFrom, newPrice: purchase, star: i===winner };
+    return { id:t.id, i, optPay, tb:Math.random(), cash0:t.cash, loan0:t.loan, invest:+x.invest, price:+x.price, strength, starPay: i===winner?pay:0, purchase, saleCash, saleLoss, changedFrom, newPrice: purchase, star: i===winner };
   });
   // 順位：強さ順 → スター獲得チームをルーレットの分だけ移動
-  const order = [...res].sort((a,b)=>b.strength-a.strength || a.i-b.i);
+  const order = [...res].sort((a,b)=>b.strength-a.strength || a.tb-b.tb);  // 同じ強さなら抽選
   order.forEach((r,k)=>r.baseRank=k+1);
   if (winner>=0){
     const pos = order.findIndex(r=>r.i===winner);
@@ -281,7 +284,7 @@ function playPeriod(G){
     r.dep = t.book/(CFG.periods-p+1);
     const after = t.book - r.dep;
     r.impair = (p<CFG.periods && r.util<CFG.impairTh) ? after*CFG.impairRate : 0;
-    r.interest = t.loan*CFG.interest;
+    r.interest = interestOf(t);
     r.profit = r.ticket + r.prize - r.invest - r.salary - r.dep - r.impair - r.saleLoss - r.starPay - r.interest - r.optPay;
     let cash = t.cash - r.purchase + r.saleCash + r.ticket + r.prize - r.invest - r.salary - r.starPay - r.interest - r.optPay, loan = t.loan, borrowed=0;
     if (cash<0){ borrowed=-cash; loan+=borrowed; cash=0; } else if (loan>0){ const rp=Math.min(cash,loan); loan-=rp; cash-=rp; }
@@ -294,7 +297,7 @@ function playPeriod(G){
     if (salUp && p>1) notes.push(`<span class="tag">固定費</span>${nm}：強くなったので年俸が ${yen(r.salary)} に上昇。弱くなってもこの年俸は下がらない。`);
     if (r.lost>1) notes.push(`<span class="tag">機会損失</span>${nm}：満員で ${yen(r.lost)}千人 が入れず。もっと高いチケット代でも満員にできたかも？`);
     if (r.optPay) notes.push(`<span class="tag">リアルオプション</span>${nm}：借入枠拡大オプションを ${yen(r.optPay)} で購入。2期目から借入枠が ${yen(CFG.loanLimit)}→${yen(CFG.optLimit)} に。使っても使わなくても払ったお金は戻らない（今期の費用）。「いざという時に選べる権利」にお金を払うのがオプション。`);
-    if (borrowed>0) notes.push(`<span class="tag">借入</span>${nm}：お金が足りず ${yen(borrowed)} を借入（来期から利息10%）。利益が出ていても現金が足りないことがある！`);
+    if (borrowed>0) notes.push(`<span class="tag">借入</span>${nm}：お金が足りず ${yen(borrowed)} を借入（来期から利息10%${t.option?"、500を超えた分は11%":""}）。利益が出ていても現金が足りないことがある！`);
   });
   if (p===1) notes.unshift(`<span class="tag">減価償却</span>スタジアムの購入代金は払った期に全額費用にせず、<b>3期に分けて</b>費用にします（S:${yen(CFG.stadiums.S.cost/3)}／M:${yen(CFG.stadiums.M.cost/3)}／L:${yen(CFG.stadiums.L.cost/3)} 百万円ずつ）。だから1期目は「現金は大きく減るのに利益はそれほど減らない」。2期目以降に別のスタジアムへ変えることもできます（古いスタジアムは半値で売却）。`);
   G.history.push({ period:p, star:CFG.stars[p-1], res, wheel2, winner, winnerId: winner>=0?T[winner].id:null, shift, pay, tie, notes });
@@ -388,6 +391,7 @@ function hostPlay(){
   if (missing.length && !confirm(`未提出：${missing.join("、")}\n未提出チームは前期と同じ内容（スター契約金は0）で進めます。よろしいですか？`)) return;
   hostAction(()=>playPeriod(G));
 }
+function hostSpin(){ hostAction(()=>{ G.history[G.history.length-1].spun = true; }); scrollTo(0,0); }
 function hostNext(){ hostAction(()=>{ G.period++; G.phase="input"; }); scrollTo(0,0); }
 function hostFinal(){ hostAction(()=>{ G.final=true; G.phase="final"; }); }
 function hostEnd(){
@@ -444,9 +448,10 @@ function leaveTeam(){ if (confirm("参加をやめて最初の画面に戻りま
 
 /* ===================== 描画 ===================== */
 function openRules(){ $("rules").classList.add("on"); }
+$("rouletteRule").textContent = CFG.rankRoulette.map(r=>`${r.d>0?r.d+"ランク上がる":r.d<0?(-r.d)+"ランク下がる":"変わらない"}：${Math.round(r.p*100)}%`).join("、");
 function render(light){
   setWho();
-  const key = ROLE ? `${ROLE}|${G?G.phase:"-"}|${G?G.period:0}|${G?G.final:0}` : "start";
+  const key = ROLE ? `${ROLE}|${G?G.phase:"-"}|${G?G.period:0}|${G?G.final:0}|${G&&G.history&&G.history.length&&G.history[G.history.length-1].spun?1:0}` : "start";
   if (key===lastKey && G && (G.phase==="result"||G.phase==="final")) light = true;
   const keepInputs = light || (ROLE==="team" && key===lastKey && G && G.phase==="input");
   lastKey = key;
@@ -527,7 +532,7 @@ function moneyHTML(t, x, p){
   const st = x.stadium || t.stadium;
   const B = budgetOf(t), S = spendOf(t, {...x, stadium:st}, p), over = S > B+0.5;
   return `<div class="field money ${over?'over':''}"><label>💰 今期使えるお金 <span class="val">${yen(B)}</span></label>
-      <div class="hint">現金 ${yen(Math.max(0,t.cash))} ＋ 借入枠の残り ${yen(Math.max(0,limitOf(t)-t.loan))}（枠 ${yen(limitOf(t))}${t.option?'・🧩オプションで拡大中':''}／借りた分は来期から利息10%）</div>
+      <div class="hint">現金 ${yen(Math.max(0,t.cash))} ＋ 借入枠の残り ${yen(Math.max(0,limitOf(t)-t.loan))}（枠 ${yen(limitOf(t))}${t.option?'・🧩オプションで拡大中':''}／借りた分は来期から利息10%${t.option?"、500超は11%":""}）</div>
       <div style="margin-top:6px;font-size:15px">使う予定 <b>${yen(S)}</b>（強化費 ${yen(x.invest)}＋契約金 ${yen(x.bid)}＋スタジアム ${yen(stadiumOutlay(t,st,p))}${optOf(x,p)?`＋オプション ${yen(optOf(x,p))}`:''}）
       ／ 残り <b class="${over?'neg':'pos'}">${yen(B-S)}</b></div>
       <div class="neg" style="font-weight:bold;margin-top:4px;min-height:1.4em">${over?'⚠️ 使えるお金を超えています。このままでは提出できません。':''}</div></div>`;
@@ -556,7 +561,7 @@ function forecastOf(t, x, p){
   const salary = Math.max(t.salary, sal(pv));
   let book, saleLoss = 0;
   if (p===1) book = CFG.stadiums[st].cost; else if (st===t.stadium) book = t.book; else { saleLoss = t.book*(1-CFG.saleRate); book = stadiumPrice(st, p); }
-  const left = CFG.periods-p+1, dep = book/left, interest = t.loan*CFG.interest;
+  const left = CFG.periods-p+1, dep = book/left, interest = interestOf(t);
   const impair = (p<CFG.periods && util<CFG.impairTh) ? (book-dep)*CFG.impairRate : 0;
   const opt = optOf(x, p), fixed = salary + inv + dep + interest + saleLoss + opt;
   return {opt, N, market, demand, cap, att, util, ticket, rank, prize, salary, book, left, dep, interest, saleLoss, impair, fixed, st,
@@ -570,11 +575,11 @@ function forecastHTML(t, x, p){
       ${r("強化費", -(+x.invest||0))}
       ${r("スタジアム減価償却", -f.dep, `${f.st} ${yen(f.book)}÷残り${f.left}期`)}
       ${f.saleLoss?r("スタジアム売却損", -f.saleLoss, `${t.stadium}を半値で売却`):""}
-      ${f.interest?r("支払利息", -f.interest, `借金${yen(t.loan)}×10%`):""}
+      ${f.interest?r("支払利息", -f.interest, `借金${yen(t.loan)}${t.option&&t.loan>CFG.loanLimit?"（500まで10%、超えた分11%）":"×10%"}`):""}
       ${f.opt?r("オプション料", -f.opt, "借入枠拡大の権利"):""}
       <tr class="sum"><td>合計</td><td class="neg">▲${yen(f.fixed)}</td></tr></table>
       ${bid?`<div class="hint">＋⭐スター契約金 ${yen(bid)}（獲得したときだけ）</div>`:""}</div>
-    <div class="fc"><h4>🔮 収入の見込み <span class="hint">ほかのチームが前期と同じ強さ・チケット代なら</span></h4>
+    ${p>1?`<div class="fc"><h4>🔮 収入の見込み <span class="hint">他チームが前期と同じ状況だった場合の試算</span></h4>
       <div class="hint" style="font-size:13px">リーグ全体のお客さん <b>${yen(f.market)}千人</b>（${f.N}チーム×${CFG.marketPerTeam}）を強さと安さで取り合い</div><table>
       <tr><td>来たいお客さん</td><td>約 ${yen(f.demand)}千人</td></tr>
       <tr><td>入れるお客さん <span class="hint">席 ${f.cap}千・稼働率 ${(f.util*100).toFixed(0)}%</span></td><td>約 ${yen(f.att)}千人</td></tr>
@@ -583,7 +588,7 @@ function forecastHTML(t, x, p){
       ${f.impair?r("減損損失", -f.impair, "稼働率50%未満"):""}
       <tr class="sum"><td>予想利益 <span class="hint">（スター契約金は除く）</span></td><td class="${f.profit<0?'neg':'pos'}">${f.profit<0?'▲':''}${yen(Math.abs(f.profit))}</td></tr></table>
       ${f.demand>f.cap+1?`<div class="hint">🈵 満員で約${yen(f.demand-f.cap)}千人が入れない → チケット代を上げても満員にできるかも</div>`:""}
-      ${f.impair?`<div class="warn">⚠️ 稼働率が50%未満の見込み → 減損で約${yen(f.impair)}の損失の危険</div>`:""}</div>`;
+      ${f.impair?`<div class="warn">⚠️ 稼働率が50%未満の見込み → 減損で約${yen(f.impair)}の損失の危険</div>`:""}</div>`:""}`;
 }
 // 入力カード：スライダーなどの部品は一度だけ作り、値が変わっても作り直さない（ほかのスライダーが動かないように）
 function inputCardHTML(t, x, p, setter){
@@ -591,7 +596,7 @@ function inputCardHTML(t, x, p, setter){
   return `<div class="moneybox">${moneyHTML(t, x, p)}</div>
     <div class="field"><label>💪 強化費 <span class="val" data-v="invest">${x.invest}</span></label>
       <input type="range" min="0" max="${CFG.investMax}" step="50" value="${x.invest}" oninput="${setter}('invest',this.value)">
-      <div class="hint">強さ＝前期の強さ×0.5＋5×√強化費（±5の運）</div>
+      <div class="hint">強さ＝前期の強さ×0.5＋5×√強化費</div>
       <div class="hint" data-v="pv">${pvHTML(t, x)}</div></div>
     <div class="field"><label>🎟 チケット代 <span class="val" data-v="price">${(+x.price).toLocaleString()}円</span></label>
       <input type="range" min="2000" max="8000" step="500" value="${x.price}" oninput="${setter}('price',this.value)">
@@ -602,9 +607,9 @@ function inputCardHTML(t, x, p, setter){
     <div class="field"><label>⭐ スター「${CFG.stars[p-1]}」契約金 <span class="hint">0＝見送り／最低${CFG.minBid}</span></label>
       <input class="bid" type="number" min="0" step="10" value="${x.bid}" oninput="${setter}('bid',this.value)">
       <div class="hint">一番高い金額を出したチームが獲得（同額は抽選）。払うのは獲得した時だけ。獲得すると順位ルーレット🎡！</div></div>
-    ${p===1?`<div class="field opt"><label>🧩 リアルオプション（第1期だけ） <span class="hint">買う／買わない</span></label>
+    ${p===1?`<div class="field opt"><label>🧩 借入枠拡大オプション（第1期だけ） <span class="hint">リアルオプション</span></label>
       <div class="seg"><button type="button" data-opt="0" class="${!x.opt?'on':''}" onclick="${setter}('opt',0)">買わない<span>0</span></button><button type="button" data-opt="1" class="${x.opt?'on':''}" onclick="${setter}('opt',1)">買う<span>${yen(CFG.optCost)}</span></button></div>
-      <div class="hint">「借入枠拡大オプション」：<b>${yen(CFG.optCost)}</b>払うと、2期目以降の借入枠が <b>${yen(CFG.loanLimit)}→${yen(CFG.optLimit)}</b> に。スター争奪やスタジアム買い替えで大きく動けるようになる。使わなくても代金は戻らない（第1期の費用）。</div></div>`:""}
+      <div class="hint">「借入枠拡大オプション」：<b>${yen(CFG.optCost)}</b>払うと、2期目以降の借入枠が <b>${yen(CFG.loanLimit)}→${yen(CFG.optLimit)}</b>（5倍）に。増やした分の利息は11%。スター争奪やスタジアム買い替えで大きく動けるようになる。使わなくても代金は戻らない（第1期の費用）。</div></div>`:""}
     <div class="fcbox">${forecastHTML(t, x, p)}</div>`;
 }
 // 値が変わったときは、表示の数字・予算・ボタンの色だけを書き換える
@@ -735,15 +740,27 @@ function renderResult(app, light){
   const play = !animated[animKey] && !light && !!h.wheel2;
   const rows = [["チケット収入",r=>r.ticket],["順位賞金",r=>r.prize],["強化費",r=>-r.invest],["選手年俸（固定費）",r=>-r.salary],
     ["スタジアム減価償却",r=>-r.dep],["減損損失",r=>-r.impair],["スタジアム売却損",r=>-r.saleLoss],["スター契約金",r=>-r.starPay],["支払利息",r=>-r.interest],["オプション料",r=>-(r.optPay||0)]];
+  const cashRows = [["期首の現金",r=>r.cash0??0],["当期利益",r=>r.profit],["＋減価償却・減損・売却損（現金は出ない費用）",r=>r.dep+r.impair+r.saleLoss],
+    ["スタジアム購入",r=>-r.purchase],["古いスタジアムの売却収入",r=>r.saleCash],["借入（＋）／返済（－）",r=>r.loan-(r.loan0??0)]];
   const cell = (v,me) => `<td class="${v<-0.5?'neg':''} ${me?'me':''}">${Math.abs(v)<0.5?'-':yen(v)}</td>`;
   const res1 = h.winnerId ? `🎉 ${tname(h.winnerId)} が契約金 <b>${yen(h.pay)}</b> で獲得！${h.tie?'<div style="font-size:15px;color:var(--muted)">（最高額が同額だったので抽選で決定）</div>':''}` : "";
   const wr = h.res.find(r=>r.star); const actual = wr ? wr.baseRank-wr.rank : 0;
   const clampNote = h.wheel2 && actual!==h.shift ? `<div style="font-size:15px;color:var(--muted)">（${actual===0?(h.shift>0?"すでに1位なので":"すでに最下位なので")+"順位は変わらず":`端まで来たので実際は${actual>0?"↑"+actual:"↓"+(-actual)}ランク`}）</div>` : "";
   const res2 = h.wheel2 ? (h.shift>0 ? `<span class="pos">🔥 大活躍！順位が ${h.shift}ランク アップ</span>` : h.shift<0 ? `<span class="neg">💥 チームと不和…順位が ${-h.shift}ランク ダウン</span>` : `🙂 順位は変わらず`) + clampNote : "";
+  if (h.wheel2 && !h.spun){   // ① まず獲得チームを発表 → GMがボタンを押すとルーレット画面へ
+    if (light && $("starroot")) return;
+    app.innerHTML = `<div class="panel" id="starroot" style="text-align:center;padding:40px 20px">
+      <h2 style="font-size:24px">⭐ 第${h.period}期 スター選手「${esc(h.star)}」争奪</h2>
+      <div style="font-size:34px;margin:30px 0">${res1}</div>
+      <div style="font-size:17px;color:var(--muted)">このあと🎡ルーレットで、順位が何ランク動くかが決まります</div>
+      ${ROLE==="host" ? `<button class="big" onclick="hostSpin()">🎡 順位変動のルーレットをスタート</button>`
+        : `<p style="font-size:17px;margin-top:24px">GMがルーレットをスタートするのを待ってください…</p>`}</div>`;
+    return;
+  }
   if (light && $("resultroot")) return; // 結果画面は接続状態の更新では描き直さない
   app.innerHTML = `<div id="resultroot">
   <div class="panel"><h2>⭐ スター選手「${esc(h.star)}」争奪</h2>
-    ${h.wheel2 ? `<div style="font-size:24px;text-align:center;margin-bottom:10px">${res1}</div>
+    ${h.wheel2 ? `<div style="font-size:20px;text-align:center;margin-bottom:10px">${res1}</div>
       <div class="wheels"><div class="wbox"><h3>🎡 順位はどうなる？</h3>${wheelHTML("wh2",h.wheel2)}<div class="wres" id="wr2">${play?"":res2}</div></div></div>`
       : `<div style="font-size:20px;text-align:center">契約金を提示したチームがなかったため、今期のスターは見送り。</div>`}
   </div>
@@ -768,8 +785,14 @@ function renderResult(app, light){
     ${rows.map(([lab,f])=>`<tr><td>${lab}</td>${h.res.map(r=>cell(f(r), r.id===myId)).join("")}</tr>`).join("")}
     <tr class="total"><td>当期利益</td>${h.res.map(r=>`<td class="${r.profit<0?'neg':'pos'} ${r.id===myId?'me':''}">${yen(r.profit)}</td>`).join("")}</tr>
     <tr class="total"><td>累計利益</td>${h.res.map(r=>`<td class="${r.cum<0?'neg':''} ${r.id===myId?'me':''}">${yen(r.cum)}</td>`).join("")}</tr>
-    <tr><td>期末の現金 ／ 借金</td>${h.res.map(r=>`<td class="${r.id===myId?'me':''}">${yen(r.cash)}${r.loan>0.5?` ／ <span class="neg">${yen(r.loan)}</span>`:''}</td>`).join("")}</tr>
     </table></div></div>
+  <div class="panel"><h2>💰 第${h.period}期 現金の動き（百万円）<span class="hint" style="font-size:13px;margin-left:8px">利益と現金は同じではない！</span></h2><div class="tblwrap">
+    <table><tr><th></th>${h.res.map(r=>`<th class="${r.id===myId?'me':''}" style="color:${byI(r).color};font-weight:bold;font-size:15px">${esc(byI(r).name)}</th>`).join("")}</tr>
+    ${cashRows.map(([lab,f,cls])=>`<tr class="${cls||''}"><td>${lab}</td>${h.res.map(r=>cell(f(r), r.id===myId)).join("")}</tr>`).join("")}
+    <tr class="total"><td>期末の現金</td>${h.res.map(r=>`<td class="${r.id===myId?'me':''}">${yen(r.cash)}</td>`).join("")}</tr>
+    <tr><td>期末の借金</td>${h.res.map(r=>`<td class="${r.id===myId?'me':''}">${r.loan>0.5?`<span class="neg">${yen(r.loan)}</span>`:'-'}</td>`).join("")}</tr>
+    </table></div>
+    <div class="hint" style="font-size:13px;margin-top:6px">減価償却・減損・売却損は「費用」だが現金は出ていかない。逆にスタジアムの購入代金は、払った期に現金がまとめて出ていく。</div></div>
   ${h.notes.length?`<div class="panel"><h2>📘 今期の会計ポイント</h2><ul class="notes">${h.notes.map(n=>`<li>${n}</li>`).join("")}</ul></div>`:""}
   ${ROLE==="host" ? (G.period<CFG.periods ? `<button class="big" onclick="hostNext()">▶ 第${G.period+1}期へ進む</button>` : `<button class="big" onclick="hostFinal()">🏆 優勝チームを発表！</button>`)
     : `<p style="text-align:center;color:var(--muted);font-size:17px">${G.period<CFG.periods?"GMが次の期に進めるまで待ってください":"GMの優勝発表を待ってください…🥁"}</p>`}

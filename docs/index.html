@@ -102,6 +102,16 @@
   .ok{color:var(--good)}
   .field.money{border:2px solid var(--line)}
   .field.money.over{border-color:var(--bad);background:#3a1a24}
+  .fc{background:#0e2140;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:14px}
+  .fc h4{margin:0 0 6px;font-size:15px;color:var(--accent)}
+  .fc table{font-size:14px}.fc td{padding:3px 4px;border-bottom:1px dashed var(--line)}
+  .fc tr.sum td{font-weight:bold;border-top:1px solid var(--muted);border-bottom:0}
+  .fc .warn{color:var(--bad);font-weight:bold;margin-top:6px}
+  .tiers{display:flex;gap:3px;margin-top:6px;flex-wrap:wrap}
+  .tiers span{flex:1;min-width:52px;text-align:center;font-size:11px;padding:3px 2px;border-radius:6px;background:#0e2140;border:1px solid var(--line);color:var(--muted);line-height:1.3}
+  .tiers span b{display:block;font-size:13px;color:var(--text)}
+  .tiers span.now{border-color:var(--muted)}
+  .tiers span.next{border-color:var(--bad);background:#3a1a24}
   .joinbox{text-align:center}
   .joinbox .code{line-height:1;margin:4px 0 10px;padding-left:.2em}
   .linkrow{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
@@ -124,12 +134,15 @@
     <h2 style="margin-top:0">📖 30秒ルール</h2>
     <ol>
       <li><b>目的</b>：3シーズン終了時の<b>累計利益</b>が一番多いチームが優勝。</li>
-      <li><b>決めるのは4つだけ</b>：💪強化費 ／ 🎟チケット代 ／ 🏟スタジアム（毎期変更OK） ／ ⭐スター契約金。</li>
-      <li><b>強化費</b>をかけるほど強くなり、<b>上位</b>になれば賞金が増え、お客さんも集まる。ただし強くなると<b>選手の年俸（固定費）</b>が上がり、一度上がると下がらない。</li>
-      <li><b>お客さん</b>は「チームの強さ」と「チケットの安さ」で全チームが奪い合う。ただし<b>スタジアムの席数</b>より多くは入れない。</li>
+      <li><b>決めるのは4つだけ</b>：💪強化費 ／ 🎟チケット代 ／ 🏟スタジアム（毎期変更OK） ／ ⭐スター契約金。＋第1期だけ 🧩オプション を買うかどうか。</li>
+      <li><b>強化費</b>をかけるほど強くなる：<b>強さ＝前期の強さ×0.5＋5×√強化費</b>（±5の運あり）。例：強化費100で＋50、400で＋100。<b>上位</b>ほど賞金が多い（1位300 → 最下位0）。</li>
+      <li><b>選手年俸（固定費）</b>は強さで決まり、<b>一度上がると下がらない</b>：<br>
+        <span class="hint" style="font-size:15px">強さ〜109：200 ／ 110〜129：260 ／ 130〜149：340 ／ 150〜169：430 ／ 170〜：520</span></li>
+      <li><b>お客さん</b>はリーグ全体で <b>チーム数×200千人</b>。これを「チームの強さ」と「チケットの安さ」で全チームが奪い合う（強さが2倍で約2.8倍、チケット代が半額で4倍集まる）。ただし<b>スタジアムの席数</b>より多くは入れない。入力画面に<b>観客・利益の見込み</b>が出るので参考に！</li>
       <li><b>スタジアム</b>は毎期選べる。代金は残りの期間に分けて費用になる（<b>減価償却</b>）。ガラガラ（稼働率50%未満）だと価値が下がり<b>減損</b>で大損。途中で変えると古いスタジアムは<b>半値で売却</b>し、差額は<b>売却損</b>。</li>
       <li><b>スター選手</b>は毎期1人。<b>一番高い契約金</b>を出したチームが獲得（同額なら抽選）し、その金額を払う。獲得したら<b>ルーレット</b>で順位が何ランク上がるか下がるかが決まる！</li>
-      <li><b>使えるお金</b>＝手元の現金＋借入枠（最大500、利息10%）。強化費・スター契約金・スタジアム購入の合計はこの範囲まで。試合の収入で払いきれない分は自動で借金になる。</li>
+      <li><b>🧩 リアルオプション</b>：第1期だけ、<b>100</b>払って「2期目以降の借入枠を500→1000に増やす権利」を買える。将来の“選択肢”にいくら払う価値があるか考えよう。</li>
+      <li><b>使えるお金</b>＝手元の現金（最初は1,000）＋借入枠（最大500、利息10%）。強化費・スター契約金・スタジアム購入の合計はこの範囲まで。試合の収入で払いきれない分は自動で借金になる。</li>
     </ol>
     <button class="big" style="font-size:18px;padding:10px 30px" onclick="document.getElementById('rules').classList.remove('on')">わかった！</button>
   </div>
@@ -141,18 +154,20 @@ const CFG = {
   periods: 3,
   marketPerTeam: 200,    // 観客市場（千人）＝チーム数×この値
   basePrice: 4000,
-  cash0: 600, s0: 100, keep: 0.5, coef: 5,
+  cash0: 1000, s0: 100, keep: 0.5, coef: 5,
   priceElas: 2, strElas: 1.5,
   stadiums: { S:{cap:150,cost:300}, M:{cap:250,cost:600}, L:{cap:400,cost:1050} },
   prizeTop: 300,         // 1位の賞金。最下位0まで直線的に減る
   salary: [[0,200],[110,260],[130,340],[150,430],[170,520]],
+  investMax: 600,        // 強化費の上限
   minBid: 50,
   loanLimit: 500,        // 借入枠：各期に使えるお金＝期首の現金＋(借入枠−借金残高)
+  optCost: 100, optLimit: 1000,  // リアルオプション：第1期だけ買える。2期以降の借入枠 500→1000
   rankRoulette: [ {d:3,p:.10},{d:2,p:.20},{d:1,p:.25},{d:0,p:.15},{d:-1,p:.20},{d:-2,p:.10} ],
   interest: 0.10, impairTh: 0.5, impairRate: 0.5, luck: 5,
   saleRate: 0.5,         // スタジアムを変えたとき、古いスタジアムを簿価のこの割合で売却
   stars: ["エースストライカー","天才司令塔","スーパールーキー"],
-  defaults: { invest:100, price:4000, stadium:"M", bid:0 },
+  defaults: { invest:100, price:4000, stadium:"M", bid:0, opt:false },
 };
 const TEAM_NAMES = ["レッドファイア","ブルーウェーブ","グリーンフォレスト","イエローサンダー","パープルナイツ","オレンジタイガース","エメラルドドルフィンズ","ピンクフラミンゴス","ライムホーネッツ","スカイイーグルス","ラベンダーユニコーンズ","ピーチベアーズ"];
 const COLORS = ["#ff6b6b","#4dabf7","#3ddc84","#ffc83d","#c084fc","#ff9f43","#20c997","#f783ac","#a9e34b","#74c0fc","#e599f7","#ffd8a8"];
@@ -162,9 +177,11 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">"
 const sal = s => CFG.salary.reduce((a,[th,v]) => s>=th ? v : a, CFG.salary[0][1]);
 const preview = (prev, inv) => prev*CFG.keep + CFG.coef*Math.sqrt(inv);
 const stadiumPrice = (k, p) => CFG.stadiums[k].cost*(CFG.periods-p+1)/CFG.periods; // 残り期間分の価格
-const budgetOf = t => Math.max(0, t.cash) + Math.max(0, CFG.loanLimit - t.loan);   // 今期使えるお金
+const limitOf = t => t.option ? CFG.optLimit : CFG.loanLimit;   // 借入枠（オプションを買ったチームは2期目から拡大）
+const budgetOf = t => Math.max(0, t.cash) + Math.max(0, limitOf(t) - t.loan);   // 今期使えるお金
+const optOf = (x, p) => p===1 && !!x.opt ? CFG.optCost : 0;
 const stadiumOutlay = (t, st, p) => p===1 ? CFG.stadiums[st].cost : st===t.stadium ? 0 : stadiumPrice(st, p) - t.book*CFG.saleRate;
-const spendOf = (t, x, p) => (+x.invest||0) + (+x.bid||0) + stadiumOutlay(t, x.stadium||t.stadium||"M", p);  // 今期使う予定のお金
+const spendOf = (t, x, p) => (+x.invest||0) + (+x.bid||0) + optOf(x, p) + stadiumOutlay(t, x.stadium||t.stadium||"M", p);  // 今期使う予定のお金
 // 提出できるか：予算内、または「強化費0・契約金0・スタジアムそのまま」（お金を使わない提出はいつでもOK）
 const isZeroPlan = (t, x, p) => p>1 && !(+x.invest) && !(+x.bid) && (x.stadium||t.stadium)===t.stadium;
 const canSubmit = (t, x, p) => spendOf(t, x, p) <= budgetOf(t)+0.5 || isZeroPlan(t, x, p);
@@ -204,7 +221,9 @@ function playPeriod(G){
   inp.forEach((x,i)=>{
     const t = T[i], B = budgetOf(t);
     if (p>1 && !x.stadium) x.stadium = t.stadium;
+    if (p>1) x.opt = false;
     if (spendOf(t,x,p) > B+0.5) x.bid = 0;
+    if (spendOf(t,x,p) > B+0.5) x.opt = false;
     while (spendOf(t,x,p) > B+0.5 && x.invest > 0) x.invest = Math.max(0, x.invest-50);
     if (spendOf(t,x,p) > B+0.5) x.stadium = p===1 ? "S" : t.stadium;
   });
@@ -235,7 +254,8 @@ function playPeriod(G){
     }
     const luck = Math.round((Math.random()*2-1)*CFG.luck);
     const strength = Math.max(10, preview(t.strength, +x.invest) + luck);
-    return { id:t.id, i, invest:+x.invest, price:+x.price, strength, starPay: i===winner?pay:0, purchase, saleCash, saleLoss, changedFrom, newPrice: purchase, star: i===winner };
+    const optPay = optOf(x, p); if (optPay) t.option = true;
+    return { id:t.id, i, optPay, invest:+x.invest, price:+x.price, strength, starPay: i===winner?pay:0, purchase, saleCash, saleLoss, changedFrom, newPrice: purchase, star: i===winner };
   });
   // 順位：強さ順 → スター獲得チームをルーレットの分だけ移動
   const order = [...res].sort((a,b)=>b.strength-a.strength || a.i-b.i);
@@ -262,9 +282,10 @@ function playPeriod(G){
     const after = t.book - r.dep;
     r.impair = (p<CFG.periods && r.util<CFG.impairTh) ? after*CFG.impairRate : 0;
     r.interest = t.loan*CFG.interest;
-    r.profit = r.ticket + r.prize - r.invest - r.salary - r.dep - r.impair - r.saleLoss - r.starPay - r.interest;
-    let cash = t.cash - r.purchase + r.saleCash + r.ticket + r.prize - r.invest - r.salary - r.starPay - r.interest, loan = t.loan, borrowed=0;
+    r.profit = r.ticket + r.prize - r.invest - r.salary - r.dep - r.impair - r.saleLoss - r.starPay - r.interest - r.optPay;
+    let cash = t.cash - r.purchase + r.saleCash + r.ticket + r.prize - r.invest - r.salary - r.starPay - r.interest - r.optPay, loan = t.loan, borrowed=0;
     if (cash<0){ borrowed=-cash; loan+=borrowed; cash=0; } else if (loan>0){ const rp=Math.min(cash,loan); loan-=rp; cash-=rp; }
+    if (loan > CFG.loanLimit+0.5 && t.option) t.optUsed = true;
     t.strength=r.strength; t.salary=r.salary; t.book=after-r.impair; t.cash=cash; t.loan=loan; t.cum+=r.profit;
     r.cum=t.cum; r.cash=cash; r.loan=loan;
     const nm = `<b style="color:${t.color}">${esc(t.name)}</b>`;
@@ -272,6 +293,7 @@ function playPeriod(G){
     if (r.impair>0) notes.push(`<span class="tag">減損</span>${nm}：スタジアム稼働率 ${(r.util*100).toFixed(0)}%（50%未満）。スタジアムの価値が下がったとみなし <b class="neg">▲${yen(r.impair)}</b> を一気に費用計上。`);
     if (salUp && p>1) notes.push(`<span class="tag">固定費</span>${nm}：強くなったので年俸が ${yen(r.salary)} に上昇。弱くなってもこの年俸は下がらない。`);
     if (r.lost>1) notes.push(`<span class="tag">機会損失</span>${nm}：満員で ${yen(r.lost)}千人 が入れず。もっと高いチケット代でも満員にできたかも？`);
+    if (r.optPay) notes.push(`<span class="tag">リアルオプション</span>${nm}：借入枠拡大オプションを ${yen(r.optPay)} で購入。2期目から借入枠が ${yen(CFG.loanLimit)}→${yen(CFG.optLimit)} に。使っても使わなくても払ったお金は戻らない（今期の費用）。「いざという時に選べる権利」にお金を払うのがオプション。`);
     if (borrowed>0) notes.push(`<span class="tag">借入</span>${nm}：お金が足りず ${yen(borrowed)} を借入（来期から利息10%）。利益が出ていても現金が足りないことがある！`);
   });
   if (p===1) notes.unshift(`<span class="tag">減価償却</span>スタジアムの購入代金は払った期に全額費用にせず、<b>3期に分けて</b>費用にします（S:${yen(CFG.stadiums.S.cost/3)}／M:${yen(CFG.stadiums.M.cost/3)}／L:${yen(CFG.stadiums.L.cost/3)} 百万円ずつ）。だから1期目は「現金は大きく減るのに利益はそれほど減らない」。2期目以降に別のスタジアムへ変えることもできます（古いスタジアムは半値で売却）。`);
@@ -343,8 +365,8 @@ function hostOnMsg(c, m){
 }
 function cleanInput(x){
   const c = (v,lo,hi,d)=>{ v=+v; return isFinite(v)?Math.min(hi,Math.max(lo,v)):d; };
-  return { invest: Math.round(c(x.invest,0,400,100)/50)*50, price: Math.round(c(x.price,2000,8000,4000)/500)*500,
-           stadium: ["S","M","L"].includes(x.stadium)?x.stadium:"M", bid: Math.round(c(x.bid,0,99999,0)) };
+  return { invest: Math.round(c(x.invest,0,CFG.investMax,100)/50)*50, price: Math.round(c(x.price,2000,8000,4000)/500)*500,
+           stadium: ["S","M","L"].includes(x.stadium)?x.stadium:"M", bid: Math.round(c(x.bid,0,99999,0)), opt: !!x.opt };
 }
 function publicState(){
   const {tokens, inputs, lastInputs, ...pub} = G;
@@ -505,21 +527,71 @@ function moneyHTML(t, x, p){
   const st = x.stadium || t.stadium;
   const B = budgetOf(t), S = spendOf(t, {...x, stadium:st}, p), over = S > B+0.5;
   return `<div class="field money ${over?'over':''}"><label>💰 今期使えるお金 <span class="val">${yen(B)}</span></label>
-      <div class="hint">現金 ${yen(Math.max(0,t.cash))} ＋ 借入枠 ${yen(Math.max(0,CFG.loanLimit-t.loan))}（借りた分は来期から利息10%）</div>
-      <div style="margin-top:6px;font-size:15px">使う予定 <b>${yen(S)}</b>（強化費 ${yen(x.invest)}＋契約金 ${yen(x.bid)}＋スタジアム ${yen(stadiumOutlay(t,st,p))}）
+      <div class="hint">現金 ${yen(Math.max(0,t.cash))} ＋ 借入枠の残り ${yen(Math.max(0,limitOf(t)-t.loan))}（枠 ${yen(limitOf(t))}${t.option?'・🧩オプションで拡大中':''}／借りた分は来期から利息10%）</div>
+      <div style="margin-top:6px;font-size:15px">使う予定 <b>${yen(S)}</b>（強化費 ${yen(x.invest)}＋契約金 ${yen(x.bid)}＋スタジアム ${yen(stadiumOutlay(t,st,p))}${optOf(x,p)?`＋オプション ${yen(optOf(x,p))}`:''}）
       ／ 残り <b class="${over?'neg':'pos'}">${yen(B-S)}</b></div>
       <div class="neg" style="font-weight:bold;margin-top:4px;min-height:1.4em">${over?'⚠️ 使えるお金を超えています。このままでは提出できません。':''}</div></div>`;
 }
 function pvHTML(t, x){
-  const pv = preview(t.strength, x.invest);
-  return `強さ予想 ${Math.round(t.strength)} → <b>${Math.round(pv)}</b>（年俸 ${sal(pv)>t.salary?`<span class="neg">${t.salary}→${sal(pv)}</span>`:t.salary}）`;
+  const pv = preview(t.strength, x.invest), ns = Math.max(t.salary, sal(pv));
+  const tiers = CFG.salary.map(([th,v],k)=>{
+    const lab = th ? `${th}〜` : `〜${CFG.salary[1][0]-1}`;
+    const cls = v===ns && ns>t.salary ? "next" : v===t.salary ? "now" : "";
+    return `<span class="${cls}">強さ${lab}<b>${v}</b></span>`;
+  }).join("");
+  return `強さ予想 ${Math.round(t.strength)} → <b style="font-size:15px;color:var(--text)">${Math.round(pv)}</b>
+    ／ 年俸 ${ns>t.salary?`<span class="neg"><b>${t.salary} → ${ns}</b>（上がると下がらない）</span>`:`<b>${t.salary}</b>`}
+    <div class="tiers">${tiers}</div>`;
+}
+// 今期の見込み：確定している費用と、ほかのチームが前期と同じだった場合の観客・収入の目安
+function forecastOf(t, x, p){
+  const N = G.teams.length, h = G.history[G.history.length-1];
+  const st = x.stadium || t.stadium || "M", inv = +x.invest||0, price = +x.price||CFG.basePrice;
+  const pv = preview(t.strength, inv);
+  const w = (s,pr)=>Math.pow(s/100,CFG.strElas)*Math.pow(CFG.basePrice/pr,CFG.priceElas);
+  const others = G.teams.filter(o=>o.id!==t.id).map(o=>({s:o.strength, pr:(h&&h.res.find(r=>r.id===o.id)||{}).price||CFG.basePrice}));
+  const wMe = w(pv, price), W = wMe + others.reduce((a,o)=>a+w(o.s,o.pr),0);
+  const market = CFG.marketPerTeam*N, demand = market*wMe/W, cap = CFG.stadiums[st].cap, att = Math.min(demand, cap), util = att/cap;
+  const ticket = att*price/1000, rank = 1+others.filter(o=>o.s>pv).length, prize = prizeOf(rank, N);
+  const salary = Math.max(t.salary, sal(pv));
+  let book, saleLoss = 0;
+  if (p===1) book = CFG.stadiums[st].cost; else if (st===t.stadium) book = t.book; else { saleLoss = t.book*(1-CFG.saleRate); book = stadiumPrice(st, p); }
+  const left = CFG.periods-p+1, dep = book/left, interest = t.loan*CFG.interest;
+  const impair = (p<CFG.periods && util<CFG.impairTh) ? (book-dep)*CFG.impairRate : 0;
+  const opt = optOf(x, p), fixed = salary + inv + dep + interest + saleLoss + opt;
+  return {opt, N, market, demand, cap, att, util, ticket, rank, prize, salary, book, left, dep, interest, saleLoss, impair, fixed, st,
+          profit: ticket + prize - fixed - impair};
+}
+function forecastHTML(t, x, p){
+  const f = forecastOf(t, x, p), bid = +x.bid||0;
+  const r = (lab, v, note="") => `<tr><td>${lab}${note?` <span class="hint">${note}</span>`:""}</td><td>${v<0?`<span class="neg">▲${yen(-v)}</span>`:yen(v)}</td></tr>`;
+  return `<div class="fc"><h4>📋 今期かならずかかる費用</h4><table>
+      ${r("選手年俸", -f.salary, f.salary>t.salary?`${t.salary}→${f.salary}に上昇`:"固定費")}
+      ${r("強化費", -(+x.invest||0))}
+      ${r("スタジアム減価償却", -f.dep, `${f.st} ${yen(f.book)}÷残り${f.left}期`)}
+      ${f.saleLoss?r("スタジアム売却損", -f.saleLoss, `${t.stadium}を半値で売却`):""}
+      ${f.interest?r("支払利息", -f.interest, `借金${yen(t.loan)}×10%`):""}
+      ${f.opt?r("オプション料", -f.opt, "借入枠拡大の権利"):""}
+      <tr class="sum"><td>合計</td><td class="neg">▲${yen(f.fixed)}</td></tr></table>
+      ${bid?`<div class="hint">＋⭐スター契約金 ${yen(bid)}（獲得したときだけ）</div>`:""}</div>
+    <div class="fc"><h4>🔮 収入の見込み <span class="hint">ほかのチームが前期と同じ強さ・チケット代なら</span></h4>
+      <div class="hint" style="font-size:13px">リーグ全体のお客さん <b>${yen(f.market)}千人</b>（${f.N}チーム×${CFG.marketPerTeam}）を強さと安さで取り合い</div><table>
+      <tr><td>来たいお客さん</td><td>約 ${yen(f.demand)}千人</td></tr>
+      <tr><td>入れるお客さん <span class="hint">席 ${f.cap}千・稼働率 ${(f.util*100).toFixed(0)}%</span></td><td>約 ${yen(f.att)}千人</td></tr>
+      ${r("チケット収入", f.ticket, `${yen(f.att)}千人×${(+x.price).toLocaleString()}円`)}
+      ${r("順位賞金", f.prize, `予想${f.rank}位`)}
+      ${f.impair?r("減損損失", -f.impair, "稼働率50%未満"):""}
+      <tr class="sum"><td>予想利益 <span class="hint">（スター契約金は除く）</span></td><td class="${f.profit<0?'neg':'pos'}">${f.profit<0?'▲':''}${yen(Math.abs(f.profit))}</td></tr></table>
+      ${f.demand>f.cap+1?`<div class="hint">🈵 満員で約${yen(f.demand-f.cap)}千人が入れない → チケット代を上げても満員にできるかも</div>`:""}
+      ${f.impair?`<div class="warn">⚠️ 稼働率が50%未満の見込み → 減損で約${yen(f.impair)}の損失の危険</div>`:""}</div>`;
 }
 // 入力カード：スライダーなどの部品は一度だけ作り、値が変わっても作り直さない（ほかのスライダーが動かないように）
 function inputCardHTML(t, x, p, setter){
   const st = x.stadium || t.stadium;
   return `<div class="moneybox">${moneyHTML(t, x, p)}</div>
     <div class="field"><label>💪 強化費 <span class="val" data-v="invest">${x.invest}</span></label>
-      <input type="range" min="0" max="400" step="50" value="${x.invest}" oninput="${setter}('invest',this.value)">
+      <input type="range" min="0" max="${CFG.investMax}" step="50" value="${x.invest}" oninput="${setter}('invest',this.value)">
+      <div class="hint">強さ＝前期の強さ×0.5＋5×√強化費（±5の運）</div>
       <div class="hint" data-v="pv">${pvHTML(t, x)}</div></div>
     <div class="field"><label>🎟 チケット代 <span class="val" data-v="price">${(+x.price).toLocaleString()}円</span></label>
       <input type="range" min="2000" max="8000" step="500" value="${x.price}" oninput="${setter}('price',this.value)">
@@ -529,7 +601,11 @@ function inputCardHTML(t, x, p, setter){
         `<button type="button" data-st="${k}" class="${st===k?'on':''}" onclick="${setter}('stadium','${k}')">${k}<span>${v.cap}千席／${p>1&&k===t.stadium?'継続':yen(stadiumPrice(k,p))}</span></button>`).join("")}</div></div>
     <div class="field"><label>⭐ スター「${CFG.stars[p-1]}」契約金 <span class="hint">0＝見送り／最低${CFG.minBid}</span></label>
       <input class="bid" type="number" min="0" step="10" value="${x.bid}" oninput="${setter}('bid',this.value)">
-      <div class="hint">一番高い金額を出したチームが獲得（同額は抽選）。払うのは獲得した時だけ。獲得すると順位ルーレット🎡！</div></div>`;
+      <div class="hint">一番高い金額を出したチームが獲得（同額は抽選）。払うのは獲得した時だけ。獲得すると順位ルーレット🎡！</div></div>
+    ${p===1?`<div class="field opt"><label>🧩 リアルオプション（第1期だけ） <span class="hint">買う／買わない</span></label>
+      <div class="seg"><button type="button" data-opt="0" class="${!x.opt?'on':''}" onclick="${setter}('opt',0)">買わない<span>0</span></button><button type="button" data-opt="1" class="${x.opt?'on':''}" onclick="${setter}('opt',1)">買う<span>${yen(CFG.optCost)}</span></button></div>
+      <div class="hint">「借入枠拡大オプション」：<b>${yen(CFG.optCost)}</b>払うと、2期目以降の借入枠が <b>${yen(CFG.loanLimit)}→${yen(CFG.optLimit)}</b> に。スター争奪やスタジアム買い替えで大きく動けるようになる。使わなくても代金は戻らない（第1期の費用）。</div></div>`:""}
+    <div class="fcbox">${forecastHTML(t, x, p)}</div>`;
 }
 // 値が変わったときは、表示の数字・予算・ボタンの色だけを書き換える
 function refreshCard(root, t, x, p){
@@ -538,8 +614,10 @@ function refreshCard(root, t, x, p){
   root.querySelector('[data-v="invest"]').textContent = x.invest;
   root.querySelector('[data-v="price"]').textContent = (+x.price).toLocaleString()+"円";
   root.querySelector('[data-v="pv"]').innerHTML = pvHTML(t, x);
+  root.querySelector(".fcbox").innerHTML = forecastHTML(t, x, p);
   const st = x.stadium || t.stadium;
-  root.querySelectorAll(".seg button").forEach(b=>b.classList.toggle("on", b.dataset.st===st));
+  root.querySelectorAll(".seg button[data-st]").forEach(b=>b.classList.toggle("on", b.dataset.st===st));
+  root.querySelectorAll(".seg button[data-opt]").forEach(b=>b.classList.toggle("on", (b.dataset.opt==="1")===!!x.opt));
 }
 function myTeam(){ return G.teams.find(t=>t.id===ME.teamId); }
 function renderTeamInput(app){
@@ -556,7 +634,18 @@ function renderTeamInput(app){
       <div id="submitted" style="text-align:center;margin-top:10px">${G.submitted?.[t.id]?'<span class="ok">✅ 提出済み（試合開始までは何度でも修正できます）</span>':''}</div>
       <div id="tstatus"></div>
     </div>
-    <div class="panel" style="margin-top:16px"><h2>みんなの提出状況</h2><div id="chips">${teamChips(true)}</div></div>`;
+    <div class="panel" style="margin-top:16px"><h2>みんなの提出状況</h2><div id="chips">${teamChips(true)}</div></div>
+    ${rivalsHTML(t)}`;
+}
+// ライバルの前期の様子（強さ・チケット代・観客・スタジアム）
+function rivalsHTML(me){
+  const h = G.history[G.history.length-1]; if (!h) return "";
+  return `<div class="panel"><h2>🔍 前期のライバル</h2><div class="tblwrap"><table>
+    <tr><th>チーム</th><th>強さ</th><th>チケット代</th><th>観客 / 席</th><th>年俸</th><th>累計利益</th></tr>
+    ${G.teams.map(t=>{ const r = h.res.find(r=>r.id===t.id) || {}; return `<tr><td class="${t.id===me.id?'me':''}" style="color:${t.color};font-weight:bold">${esc(t.name)}</td>
+      <td class="${t.id===me.id?'me':''}">${Math.round(t.strength)}</td><td class="${t.id===me.id?'me':''}">${r.price?r.price.toLocaleString()+"円":"-"}</td>
+      <td class="${t.id===me.id?'me':''}">${r.att!=null?`${yen(r.att)} / ${r.cap}（${t.stadium}）`:"-"}</td><td class="${t.id===me.id?'me':''}">${yen(t.salary)}</td>
+      <td class="${t.id===me.id?'me':''}">${yen(t.cum)}</td></tr>`;}).join("")}</table></div></div>`;
 }
 // 提出できないときの理由と、ワンタッチで「お金を使わない設定」にするボタン
 function blockHTML(t, x, p){
@@ -566,13 +655,13 @@ function blockHTML(t, x, p){
 }
 function zeroPlan(){
   const t = myTeam(); if (!t) return;
-  Object.assign(myInput, {invest:0, bid:0, stadium:t.stadium});
+  Object.assign(myInput, {invest:0, bid:0, stadium:t.stadium, opt:false});
   $("myfields").innerHTML = inputCardHTML(t, myInput, G.period, "setMine");
   setMine("invest", 0);
 }
 function updateTeamStatus(){ const c=$("chips"); if (c) c.innerHTML = teamChips(true); }
 function setMine(k,v){
-  myInput[k] = k==="stadium" ? v : Math.max(0,+v||0);
+  myInput[k] = k==="stadium" ? v : k==="opt" ? !!+v : Math.max(0,+v||0);
   const t = myTeam(); refreshCard($("myfields"), t, myInput, G.period);
   const sb = $("submitbtn"); if (sb) sb.disabled = !canSubmit(t, myInput, G.period);
   const wb = $("whyblock"); if (wb) wb.innerHTML = blockHTML(t, myInput, G.period);
@@ -597,7 +686,7 @@ function hostStatusHTML(){
 }
 function setLocal(id,k,v){
   const x = {...CFG.defaults, ...(G.lastInputs[id]||{}), bid:0, ...(G.inputs[id]||{})};
-  x[k] = k==="stadium" ? v : Math.max(0,+v||0);
+  x[k] = k==="stadium" ? v : k==="opt" ? !!+v : Math.max(0,+v||0);
   const t = G.teams.find(t=>t.id===id);
   refreshCard($("card-"+id), t, x, G.period);
   G.inputs[id] = cleanInput(x); hostSave(); broadcast();   // 予算オーバーのままなら試合開始時に自動で削る
@@ -645,7 +734,7 @@ function renderResult(app, light){
   const animKey = `${G.code}-${h.period}`;
   const play = !animated[animKey] && !light && !!h.wheel2;
   const rows = [["チケット収入",r=>r.ticket],["順位賞金",r=>r.prize],["強化費",r=>-r.invest],["選手年俸（固定費）",r=>-r.salary],
-    ["スタジアム減価償却",r=>-r.dep],["減損損失",r=>-r.impair],["スタジアム売却損",r=>-r.saleLoss],["スター契約金",r=>-r.starPay],["支払利息",r=>-r.interest]];
+    ["スタジアム減価償却",r=>-r.dep],["減損損失",r=>-r.impair],["スタジアム売却損",r=>-r.saleLoss],["スター契約金",r=>-r.starPay],["支払利息",r=>-r.interest],["オプション料",r=>-(r.optPay||0)]];
   const cell = (v,me) => `<td class="${v<-0.5?'neg':''} ${me?'me':''}">${Math.abs(v)<0.5?'-':yen(v)}</td>`;
   const res1 = h.winnerId ? `🎉 ${tname(h.winnerId)} が契約金 <b>${yen(h.pay)}</b> で獲得！${h.tie?'<div style="font-size:15px;color:var(--muted)">（最高額が同額だったので抽選で決定）</div>':''}` : "";
   const wr = h.res.find(r=>r.star); const actual = wr ? wr.baseRank-wr.rank : 0;
@@ -667,10 +756,11 @@ function renderResult(app, light){
         <div class="mv">${r.star?`⭐${r.rank<r.baseRank?`<span class="pos">↑${r.baseRank-r.rank}</span>`:r.rank>r.baseRank?`<span class="neg">↓${r.rank-r.baseRank}</span>`:'±0'}`:''}</div>
         <div class="prize">賞金 ${r.prize}</div></div>`).join("")}
     </div>
-    <div class="panel"><h2>👥 観客数（千人）</h2>
+    <div class="panel"><h2>👥 観客数（千人）<span class="hint" style="font-size:13px;margin-left:8px">リーグ全体 ${yen(CFG.marketPerTeam*N)}千人を取り合い</span></h2>
       ${h.res.map(r=>`<div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
         <div style="width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:${byI(r).color};font-weight:bold">${r.id===myId?'👉':''}${esc(byI(r).name)}</div>
-        <div class="bar"><i style="width:${r.att/maxCap*100}%;background:${byI(r).color}"></i><em>${yen(r.att)} / ${r.cap}席（${(r.util*100).toFixed(0)}%）・${r.price.toLocaleString()}円</em></div></div>`).join("")}
+        <div class="bar"><i style="width:${r.att/maxCap*100}%;background:${byI(r).color}"></i><em>${yen(r.att)} / ${r.cap}席（${(r.util*100).toFixed(0)}%）・${r.price.toLocaleString()}円</em></div></div>
+        ${r.lost>1?`<div class="hint" style="margin:-4px 0 6px 160px">来たかった ${yen(r.demand)}千人のうち ${yen(r.lost)}千人が満員で入れず</div>`:""}`).join("")}
     </div>
   </div>
   <div class="panel"><h2>💴 第${h.period}期 損益（百万円）</h2><div class="tblwrap">
@@ -708,9 +798,9 @@ function renderFinal(app){
     <div style="font-size:26px">累計利益 <b>${yen(champ.cum)}</b> 百万円</div>
     ${myId ? `<div style="font-size:20px;margin-top:8px">あなたのチームは <b>${order.findIndex(t=>t.id===myId)+1}位</b></div>`:""}
     <div class="tblwrap"><table style="max-width:820px;margin:22px auto 0;font-size:18px">
-      <tr><th>順位</th><th style="text-align:left">チーム</th><th>累計利益</th><th>期末現金</th><th>借金</th><th>スタジアム</th></tr>
+      <tr><th>順位</th><th style="text-align:left">チーム</th><th>累計利益</th><th>期末現金</th><th>借金</th><th>スタジアム</th><th>🧩オプション</th></tr>
       ${order.map((t,k)=>`<tr><td class="${t.id===myId?'me':''}">${k+1}位</td><td class="${t.id===myId?'me':''}" style="text-align:left;color:${t.color};font-weight:bold">${esc(t.name)}</td>
-        <td class="${t.cum<0?'neg':''} ${t.id===myId?'me':''}">${yen(t.cum)}</td><td class="${t.id===myId?'me':''}">${yen(t.cash)}</td><td class="${t.id===myId?'me':''}">${t.loan>0.5?yen(t.loan):'-'}</td><td class="${t.id===myId?'me':''}">${t.stadium}</td></tr>`).join("")}
+        <td class="${t.cum<0?'neg':''} ${t.id===myId?'me':''}">${yen(t.cum)}</td><td class="${t.id===myId?'me':''}">${yen(t.cash)}</td><td class="${t.id===myId?'me':''}">${t.loan>0.5?yen(t.loan):'-'}</td><td class="${t.id===myId?'me':''}">${t.stadium}</td><td class="${t.id===myId?'me':''}">${t.option?(t.optUsed?'購入・使った':'購入・使わず'):'-'}</td></tr>`).join("")}
     </table></div>
     ${ROLE==="host"?`<button class="ghost" style="margin-top:18px" onclick="hostEnd()">ゲームを終了して最初の画面へ</button>`:""}
   </div></div>`;

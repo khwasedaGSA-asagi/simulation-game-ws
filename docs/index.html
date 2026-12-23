@@ -136,10 +136,10 @@
       <li><b>目的</b>：3シーズン終了時の<b>累計利益</b>が一番多いチームが優勝。</li>
       <li><b>シーズン開始時に決めるのは5つ</b>：💪強化費 ／ 🎟チケット代 ／ 🏟スタジアムの大きさ（毎期変更OK） ／ ⭐スター契約金 ／ 🧩借入枠拡大オプション（第1期のみ）。</li>
       <li><b>強化費</b>をかけるほど強くなる：<b>強さ＝前期の強さ×0.5＋5×√強化費</b>。例：強化費100で＋50、400で＋100。強さの順に順位が決まる（同じ強さなら抽選）。</li>
-      <li><b>順位賞金</b>：上位ほど多い。5チームの場合 <b>1位 300 ／ 2位 230 ／ 3位 150 ／ 4位 80 ／ 5位 0</b>（チーム数が変わると、1位300から最下位0まで均等に割り振り）。</li>
+      <li><b>順位賞金</b>：上位ほど多い。5チームの場合 <b id="prizeRule"></b>（1位と2位は特に多い。チーム数が変わっても1位3,000・最下位1,000で、上位ほど差が大きくなるように割り振り）。</li>
       <li><b>選手年俸（固定費）</b>は強さで決まり、<b>一度上がると下がらない</b>：<br>
         <span class="hint" style="font-size:15px">強さ〜109：200 ／ 110〜129：260 ／ 130〜149：340 ／ 150〜169：430 ／ 170〜：520</span></li>
-      <li><b>お客さん</b>はリーグ全体で <b>チーム数×200千人</b>。これを全チームで奪い合い、<b>チームが強く、チケット代が安いほど集客力が高まる</b>。ただし<b>スタジアムの席数</b>より多くは入れない。第2期からは入力画面に<b>観客・利益の見込み（他チームが前期と同じ状況だった場合の試算）</b>が出るので参考に！</li>
+      <li><b>お客さん</b>はリーグ全体で <b>チーム数×400千人</b>。これを全チームで奪い合い、<b>チームが強く、チケット代が安いほど集客力が高まる</b>。ただし<b>スタジアムの席数</b>より多くは入れない。第2期からは入力画面に<b>観客・利益の見込み（他チームが前期と同じ状況だった場合の試算）</b>が出るので参考に！</li>
       <li><b>スタジアム</b>は毎期選べる。代金は残りの期間に分けて費用になる（<b>減価償却</b>）。ガラガラ（稼働率50%未満）だと価値が下がり<b>減損</b>で大損。途中で変えると古いスタジアムは<b>前期末の簿価（購入価格から減価償却・減損を引いた残り）の半値で売却</b>し、残り半分は<b>売却損</b>。新しいスタジアムの価格は残り期間分（例：第2期にMなら 600×2/3＝400）。</li>
       <li><b>スター選手</b>は毎期1人。<b>一番高い契約金</b>を出したチームが獲得（同額なら抽選）し、その金額を払う。獲得したら<b>ルーレット</b>で順位が動く：<br>
         <span style="font-size:15px" id="rouletteRule"></span></li>
@@ -154,12 +154,12 @@
 /* ===================== 設定（ゲームバランスはここで調整） ===================== */
 const CFG = {
   periods: 3,
-  marketPerTeam: 200,    // 観客市場（千人）＝チーム数×この値
+  marketPerTeam: 400,    // 観客市場（千人）＝チーム数×この値
   basePrice: 4000,
   cash0: 2000, s0: 100, keep: 0.5, coef: 5,
   priceElas: 2, strElas: 1.5,
   stadiums: { S:{cap:150,cost:300}, M:{cap:250,cost:600}, L:{cap:400,cost:1050} },
-  prizeTop: 300,         // 1位の賞金。最下位0まで直線的に減る
+  prizeTop: 3000, prizeBottom: 1000, prizeCurve: 2,  // 1位3000・最下位1000。上位ほど差が大きい（2乗カーブ）
   salary: [[0,200],[110,260],[130,340],[150,430],[170,520]],
   investMax: 600,        // 強化費の上限
   minBid: 50,
@@ -189,7 +189,7 @@ const spendOf = (t, x, p) => (+x.invest||0) + (+x.bid||0) + optOf(x, p) + stadiu
 // 提出できるか：予算内、または「強化費0・契約金0・スタジアムそのまま」（お金を使わない提出はいつでもOK）
 const isZeroPlan = (t, x, p) => p>1 && !(+x.invest) && !(+x.bid) && (x.stadium||t.stadium)===t.stadium;
 const canSubmit = (t, x, p) => spendOf(t, x, p) <= budgetOf(t)+0.5 || isZeroPlan(t, x, p);
-const prizeOf = (rank, n) => n<=1 ? CFG.prizeTop : Math.round(CFG.prizeTop*(n-rank)/(n-1)/10)*10;
+const prizeOf = (rank, n) => n<=1 ? CFG.prizeTop : Math.round((CFG.prizeBottom + (CFG.prizeTop-CFG.prizeBottom)*Math.pow((n-rank)/(n-1), CFG.prizeCurve))/100)*100;
 const $ = id => document.getElementById(id);
 const rid = () => Math.random().toString(36).slice(2,10);
 const QS = new URLSearchParams(location.search);
@@ -448,6 +448,7 @@ function leaveTeam(){ if (confirm("参加をやめて最初の画面に戻りま
 
 /* ===================== 描画 ===================== */
 function openRules(){ $("rules").classList.add("on"); }
+$("prizeRule").textContent = [1,2,3,4,5].map(k=>`${k}位 ${yen(prizeOf(k,5))}`).join(" ／ ");
 $("rouletteRule").textContent = CFG.rankRoulette.map(r=>`${r.d>0?r.d+"ランク上がる":r.d<0?(-r.d)+"ランク下がる":"変わらない"}：${Math.round(r.p*100)}%`).join("、");
 function render(light){
   setWho();
